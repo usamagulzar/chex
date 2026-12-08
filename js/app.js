@@ -2680,11 +2680,11 @@ if (window.variants.diceChessEnabled && gameData.currentDice) {
   },
 
   onRemoteMove(pgn) {
-    if (!pgn) return;
+    if (!pgn) return true;
 
     const wasDrafting = window.variants.isDraftActive;
 
-    importPgn(pgn);
+    if (importPgn(pgn) === false) return false;
 
     // Play the right sound for the opponent's move
     if (window.audio) {
@@ -2713,6 +2713,7 @@ if (window.variants.handAndBrainEnabled && !window.variants.isDraftActive) {
 	  
 	
     this.renderAll();
+    return true;
   },
   
 onDiceRoll(data) {
