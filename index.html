@@ -72,9 +72,8 @@
         <svg viewBox="0 0 24 24" width="15" height="15" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path><circle cx="12" cy="7" r="4"></circle></svg>
         <span id="authUsernameDisplay">Guest</span>
       </div>
-      <button class="btn sm ghost" id="installAppBtn" onclick="window.triggerInstallPrompt()" title="Install Chex as an app" style="display:none;">
+      <button class="btn sm ghost icon-only" id="installAppBtn" onclick="window.triggerInstallPrompt()" title="Install Chex as an app" aria-label="Install Chex as an app" style="display:none;">
         <svg viewBox="0 0 24 24" width="12" height="12" stroke="currentColor" stroke-width="2.5" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg>
-        Install
       </button>
       <button class="btn sm primary" id="googleSignInBtn">Sign in</button>
       <button class="btn sm ghost" id="googleSignOutBtn" style="display:none;">Sign out</button>
