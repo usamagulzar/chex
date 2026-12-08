@@ -82,6 +82,8 @@ requestBrainMove(color) {
   const fen = boardToFen(board, color, castling, enPassantSquare);
 
   window.brainEngine.requestMove(fen, (moveStr) => {
+    // Ignore a late answer for a position that is no longer on the board
+    if (boardToFen(board, turn, castling, enPassantSquare) !== fen) return;
     const col = moveStr.charCodeAt(0) - 'a'.charCodeAt(0);
     const row = '8'.charCodeAt(0) - moveStr.charCodeAt(1);
     const piece = board[row][col];
@@ -178,10 +180,13 @@ rollDice(color) {
   },
 
   getMovesIgnoringDice(color) {
+    const prev = this.diceChessEnabled;
     this.diceChessEnabled = false;
-    const moves = allLegalMoves(color, board, enPassantSquare, castling);
-    this.diceChessEnabled = true;
-    return moves;
+    try {
+      return allLegalMoves(color, board, enPassantSquare, castling);
+    } finally {
+      this.diceChessEnabled = prev;
+    }
   },
 
   isDicePieceAllowed(piece) {

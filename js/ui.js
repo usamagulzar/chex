@@ -122,9 +122,9 @@ window.ui = {
     if (historyContainer) historyContainer.style.display = 'block';
     if (auth.isAuthenticated) {
       if (signInBtn) signInBtn.style.display = 'none';
-      if (signOutBtn) signOutBtn.style.display = 'inline-block';
+      if (signOutBtn) signOutBtn.style.display = 'inline-flex';
     } else {
-      if (signInBtn) signInBtn.style.display = 'inline-block';
+      if (signInBtn) signInBtn.style.display = 'inline-flex';
       if (signOutBtn) signOutBtn.style.display = 'none';
     }
   },

@@ -1,4 +1,9 @@
 // --- CHESSOLOGY APPLICATION LAYER -------------------------------------------
+// Escape text before it goes into innerHTML (player names come from the network)
+function escapeHtml(str) {
+  return String(str).replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
+}
+
 const TIMING = {
   SESSION_RESTORE_DELAY_MS: 500,
   RESULT_BANNER_DELAY_MS: 300,
@@ -349,8 +354,11 @@ if ((isEvalVisible || isBestMoveVisible) && window.analysis && !window.variants.
     document.getElementById('barW').classList.toggle('active', turn === 'w' && !over && !isDrafting);
     document.getElementById('barB').classList.toggle('active', turn === 'b' && !over && !isDrafting);
 
-    const wc = moveHistory.filter(m => m.cap && m.turn === 'w').map(m => m.cap);
-    const bc = moveHistory.filter(m => m.cap && m.turn === 'b').map(m => m.cap);
+    // Fog of War: don't reveal what the opponent captured until the game ends
+    const hideOpp = window.variants.isFogOfWarActive && !over && multi.active;
+    const seen = m => !(hideOpp && m.turn !== multi.myColor);
+    const wc = moveHistory.filter(m => m.cap && m.turn === 'w' && seen(m)).map(m => m.cap);
+    const bc = moveHistory.filter(m => m.cap && m.turn === 'b' && seen(m)).map(m => m.cap);
 
     const wm = wc.reduce((s, p) => s + (PIECE_VALUES[p.type] || 0), 0);
     const bm = bc.reduce((s, p) => s + (PIECE_VALUES[p.type] || 0), 0);
@@ -573,7 +581,7 @@ if ((isEvalVisible || isBestMoveVisible) && window.analysis && !window.variants.
     if (over && viewIndex < moveHistory.length) {
       txt += '<span style="color:var(--gold); font-weight:bold; font-size:0.75rem; display:block; margin-bottom:2px;">REVIEW MODE</span>';
     }
-    txt += turnName + ((!isFog && inCheck(turn, board)) ? ' is in check!' : ' to move');
+    txt += escapeHtml(turnName) + ((!isFog && inCheck(turn, board)) ? ' is in check!' : ' to move');
 
 // Dice Chess allowed pieces info
     if (window.variants.isDiceChessActive) {
@@ -1232,6 +1240,9 @@ if (window.variants && window.variants.diceChessEnabled) {
       p.types = [...selectedList];
       p.types.sort((a, b) => (PIECE_VALUES[b] || 0) - (PIECE_VALUES[a] || 0));
       p.type = p.types[0];
+      // Record the choice in the move list so PGN replays (and the opponent) keep it
+      const lastEntry = moveHistory[moveHistory.length - 1];
+      if (lastEntry) lastEntry.powers = [...p.types];
       
       window.pendingPowerSelection = null;
       this.renderAll();
@@ -1371,6 +1382,9 @@ if (window.variants && window.variants.diceChessEnabled) {
       if (history[i].dice && history[i].dice.length > 0) {
         commentStr = ` {Dice: ${history[i].dice.join(',')}}`;
       }
+      if (history[i].powers && history[i].powers.length > 0) {
+        commentStr += ` {Powers: ${history[i].powers.join(',')}}`;
+      }
 
       if (isWhite) {
         pgn += `${moveNumber}. ${history[i].san}${commentStr} `;
@@ -1423,18 +1437,16 @@ if (window.variants && window.variants.diceChessEnabled) {
       headers += `[SetUp "1"]\n`;
     }
     
+    // One header per active variant: the importer reads each one independently,
+    // so leaving one out would switch that variant off on the other player's side.
     if (isIdentityTheft) {
       headers += `[Variant "Identity Theft (${window.variants.identityTheftMode})"]\n`;
       headers += `[Note "Only workable in Chessology parser"]\n`;
-    } else if (isDiceChess) {
-      headers += `[Variant "Dice Chess"]\n`;
-    } else if (window.variants && window.variants.isHandAndBrainActive) {   
-      headers += `[Variant "Hand and Brain"]\n`;
-    } else if (isDraft) {
-      headers += `[Variant "Draft Mode"]\n`;
-    } else if (isFog) {
-      headers += `[Variant "Fog of War"]\n`;
     }
+    if (isDiceChess) headers += `[Variant "Dice Chess"]\n`;
+    if (window.variants && window.variants.isHandAndBrainActive) headers += `[Variant "Hand and Brain"]\n`;
+    if (isDraft) headers += `[Variant "Draft Mode"]\n`;
+    if (isFog) headers += `[Variant "Fog of War"]\n`;
     
     return headers + "\n";
   },
@@ -1942,8 +1954,16 @@ if (window.variants && window.variants.diceChessEnabled) {
     if (popup) popup.style.display = 'none';
     
     if (type === 'undo') {
-      multi.sendSignal('accept-undo');
       this.localUndo();
+      // Save the undone position with the signal, so a refresh doesn't bring the move back
+      const undonePgn = exportPgn();
+      multi.lastProcessedPgn = undonePgn;
+      if (multi.gameId && multi.active) {
+        rtdb.ref('games/' + multi.gameId).update({
+          pgn: undonePgn,
+          signal: { type: 'accept-undo', sender: multi.peerId, timestamp: Date.now(), pgn: undonePgn }
+        });
+      }
     } else if (type === 'reset') {
       multi.sendSignal('accept-reset');
       this.localReset();
@@ -2098,7 +2118,8 @@ if (window.variants && window.variants.diceChessEnabled) {
       multi.active = true;
       multi.lastProcessedPgn = gameData.pgn || '';
       multi.lastProcessedMoveTime = gameData.lastMoveTime || null;
-      multi.lastSignalTimestamp = 0;
+      // Skip the signal already stored in the game, or it would run again (e.g. a second undo)
+      multi.lastSignalTimestamp = (gameData.signal && gameData.signal.timestamp) || 0;
 
       flipped = (restoredColor === 'b');
       this.gameState = 'playing';
@@ -2224,7 +2245,7 @@ if (window.variants.diceChessEnabled && gameData.currentDice) {
       'draft-complete-sync': (d) => this.onDraftCompleteSync(d),
       'trim-powers':         (d) => this.onTrimPowers(d),
       'propose-undo':        ()  => this.showProposal('undo'),
-      'accept-undo':         ()  => this.onUndoAccepted(),
+      'accept-undo':         (d) => this.onUndoAccepted(d),
       'decline-undo':        ()  => this.onUndoDeclined(),
       'propose-reset':       ()  => this.showProposal('reset'),
       'accept-reset':        ()  => this.onResetAccepted(),
@@ -2335,9 +2356,15 @@ if (window.variants.diceChessEnabled && gameData.currentDice) {
 
     importPgn(pgn);
 
-    // Play move sound
+    // Play the right sound for the opponent's move
     if (window.audio) {
-      window.audio.playSound('move');
+      const last = moveHistory[moveHistory.length - 1];
+      const san = last ? last.san : '';
+      const fogOn = window.variants && window.variants.isFogOfWarActive;
+      if (san.includes('#')) window.audio.playSound('end');
+      else if (san.includes('+') && !fogOn) window.audio.playSound('check');
+      else if (last && last.cap) window.audio.playSound('capture');
+      else window.audio.playSound('move');
     }
 
     if (wasDrafting && !window.variants.isDraftActive) {
@@ -2413,17 +2440,28 @@ onDiceRoll(data) {
 
   onTrimPowers(data) {
     const p = board[data.r][data.c];
-    if (p) {
-      p.types = data.types;
+    const valid = Array.isArray(data.types) && data.types.length > 0 && data.types.every(t => /^[PNBRQK]$/.test(t));
+    if (p && valid) {
+      p.types = [...data.types];
       p.type = data.types[0];
+      const lastEntry = moveHistory[moveHistory.length - 1];
+      if (lastEntry) lastEntry.powers = [...p.types];
     }
     window.pendingPowerSelection = null;
     if (window.timer && window.timer.enabled) window.timer.start(turn);
     this.renderAll();
   },
 
-  onUndoAccepted() {
-    this.localUndo();
+  onUndoAccepted(data = {}) {
+    if (typeof data.pgn === 'string') {
+      // The PGN listener has normally applied this already; only import if it hasn't
+      if (multi.lastProcessedPgn !== data.pgn) {
+        multi.lastProcessedPgn = data.pgn;
+        if (data.pgn) importPgn(data.pgn); else this.localReset();
+      }
+    } else {
+      this.localUndo();
+    }
     const undoBtn = document.getElementById('undoBtn');
     if (undoBtn) {
       undoBtn.disabled = false;
@@ -2996,6 +3034,29 @@ if (window.variants.handAndBrainEnabled && !window.variants.draftEnabled) {
 
   handleTimeOut(color, isRemote = false) {
     if (over) return;
+    // An opponent's client claims *we* ran out of time: only accept it if our own clock agrees
+    if (isRemote && multi.active && color === multi.myColor && window.timer && window.timer.enabled) {
+      const myTime = color === 'w' ? window.timer.whiteTime : window.timer.blackTime;
+      if (myTime > 3000) {
+        console.warn('Ignoring a timeout claim that our clock does not confirm.');
+        return;
+      }
+    }
+    // FIDE: if the side that still has time cannot possibly mate, a flag fall is a draw
+    const winnerColor = color === 'w' ? 'b' : 'w';
+    if (!canStillMate(winnerColor, board)) {
+      over = true;
+      if (window.timer) window.timer.stop();
+      document.getElementById('resultTitle').textContent = 'Draw';
+      document.getElementById('resultSub').textContent = 'Time out vs insufficient material';
+      if (multi.active) multi.saveGameResult('Draw');
+      this.saveGameToHistory('Draw');
+      document.getElementById('resultBanner').classList.add('show');
+      window.audio.playSound('end');
+      if (multi.active && !isRemote) multi.sendSignal('timeout', { color: color });
+      this.renderAll();
+      return;
+    }
     over = true;
     let winnerName = color === 'w' ? 'Black' : 'White';
     if (multi.active) {
@@ -3052,6 +3113,10 @@ function triggerImport() {
   window.app.currentBranchId = 'main';
   
   if (isValidFen(val)) {
+    if (!isValidFen(val, true)) {
+      alert("This FEN describes a position that can't happen in a real game (a pawn on the first or last rank, or the side not to move is in check).");
+      return;
+    }
     importFen(val);
     window.app.gameState = 'setup';
     over = false;

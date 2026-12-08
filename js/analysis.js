@@ -5,6 +5,8 @@ window.analysis = {
   active: false,
   bestMove: null, // format: { fromRow, fromCol, toRow, toCol }
   currentFen: null,
+  // A fixed depth instead of 'go infinite', so the engine stops using a CPU core once it has an answer
+  MAX_DEPTH: 22,
 
   init() {
     if (this.worker) return;
@@ -39,7 +41,7 @@ window.analysis = {
     } else {
       this.active = true;
       this.worker.postMessage(`position fen ${fen}`);
-      this.worker.postMessage('go infinite');
+      this.worker.postMessage(`go depth ${this.MAX_DEPTH}`);
     }
   },
 
@@ -126,7 +128,8 @@ if (evalBar && evalFill && evalText && window.app && window.app.isEvalVisibleCac
         }
       }
 
-      if (line.includes('pv ')) {
+      // Skip pv lines from a search we already asked to stop (they belong to the previous position)
+      if (line.includes(' pv ') && this.pendingFen === null) {
         const pvMatch = line.match(/pv\s+([a-h][1-8][a-h][1-8])/);
         if (pvMatch && pvMatch[1]) {
           this.updateBestMove(pvMatch[1]);
@@ -147,7 +150,7 @@ if (evalBar && evalFill && evalText && window.app && window.app.isEvalVisibleCac
         this.pendingFen = null;
         this.active = true;
         this.worker.postMessage(`position fen ${fenToAnalyze}`);
-        this.worker.postMessage('go infinite');
+        this.worker.postMessage(`go depth ${this.MAX_DEPTH}`);
       }
     }
   },
@@ -178,9 +181,7 @@ if (evalBar && evalFill && evalText && window.app && window.app.isEvalVisibleCac
     const svgOverlay = document.getElementById('arrowOverlay');
     if (!svgOverlay) return;
 
-    const isFlipped = (window.webrtc?.active && window.app?.gameState === 'playing')
-      ? window.webrtc.myColor === 'b'
-      : (typeof flipped !== 'undefined' ? flipped : false);
+    const isFlipped = typeof flipped !== 'undefined' ? flipped : false;
 
     const sqSize = 100 / 8; // viewBox is 0 0 100 100
 
@@ -305,15 +306,26 @@ window.brainEngine = {
     }
   },
 
+  requestSeq: 0,
+
   requestMove(fen, callback) {
     if (!this.worker) this.init();
     if (!this.worker) return;
+    const seq = ++this.requestSeq;
 
     const runSearch = () => {
+      if (seq !== this.requestSeq) return;   // a newer request replaced this one
+      let stopping = this.searching;
+      if (stopping) this.worker.postMessage('stop');
+      this.searching = true;
       this.worker.onmessage = (event) => {
         const line = event.data;
         if (typeof line !== 'string') return;
         if (line.startsWith('bestmove ')) {
+          // The first bestmove after a 'stop' belongs to the old search
+          if (stopping) { stopping = false; return; }
+          this.searching = false;
+          if (seq !== this.requestSeq) return;
           const match = line.match(/bestmove\s+([a-h][1-8][a-h][1-8])/);
           if (match && match[1]) callback(match[1]);
         }

@@ -20,92 +20,27 @@ let over = false;
 let viewIndex = 0;
 let liveState = null;
 
-// Helper to determine if a square is fogged for UI/console access
-function isFogged(r, c) {
-  if (window.variants && window.variants.isFogOfWarActive && window.multi && window.multi.active) {
-    if (window.app && window.app.gameState === 'playing' && !over) {
-      const visible = window.variants.getVisibleSquares(window.multi.myColor, realBoard);
-      return !visible.has(`${r},${c}`);
-    }
-  }
-  return false;
-}
-
-function maskMoveHistory(history, myColor) {
-  if (!window.variants || !window.variants.isFogOfWarActive || !window.multi || !window.multi.active) {
-    return history;
-  }
-  if (window.app && window.app.gameState === 'playing' && !over) {
-    return history.map(m => {
-      if (m.turn !== myColor) {
-        return { ...m, san: '???', cap: null, dice: null };
-      }
-      return m;
-    });
-  }
-  return history;
-}
-
-// Proxies to intercept console and UI board/moveHistory accesses during Fog of War
+// `board` and `moveHistory` are plain aliases for the real game state.
+// (They used to be masking Proxies for Fog of War, but game logic in app.js
+// read through them, which deleted hidden enemy pieces from the real board.
+// Fog of War is now applied only when rendering: see renderBoard/renderHist.)
 Object.defineProperty(window, 'board', {
-  get: () => new Proxy(realBoard, {
-    get(target, prop, receiver) {
-      if (typeof prop === 'string' && /^[0-7]$/.test(prop)) {
-        const rowIdx = parseInt(prop);
-        return new Proxy(realBoard[rowIdx] || [], {
-          get(rowTarget, colProp) {
-            if (typeof colProp === 'string' && /^[0-7]$/.test(colProp)) {
-              const colIdx = parseInt(colProp);
-              if (isFogged(rowIdx, colIdx)) {
-                return null;
-              }
-            }
-            return Reflect.get(rowTarget, colProp);
-          },
-          set(rowTarget, colProp, value) {
-            return Reflect.set(rowTarget, colProp, value);
-          }
-        });
-      }
-      if (['map', 'forEach', 'reduce', 'find', 'some', 'every'].includes(prop)) {
-        const maskedB = realBoard.map((row, r) => row.map((p, c) => isFogged(r, c) ? null : p));
-        return maskedB[prop].bind(maskedB);
-      }
-      return Reflect.get(realBoard, prop, receiver);
-    },
-    set(target, prop, value, receiver) {
-      return Reflect.set(realBoard, prop, value, receiver);
-    }
-  }),
+  get: () => realBoard,
   set: (val) => { realBoard = val; },
   configurable: true
 });
 
 Object.defineProperty(window, 'moveHistory', {
-  get: () => new Proxy(realMoveHistory, {
-    get(target, prop, receiver) {
-      if (['map', 'forEach', 'reduce', 'find', 'some', 'every', 'filter', 'slice'].includes(prop)) {
-        const maskedH = maskMoveHistory(realMoveHistory, window.multi.myColor);
-        return maskedH[prop].bind(maskedH);
-      }
-      if (typeof prop === 'string' && /^\d+$/.test(prop)) {
-        const idx = parseInt(prop);
-        const maskedH = maskMoveHistory(realMoveHistory, window.multi.myColor);
-        return maskedH[idx];
-      }
-      return Reflect.get(realMoveHistory, prop, receiver);
-    },
-    set(target, prop, value, receiver) {
-      return Reflect.set(realMoveHistory, prop, value, receiver);
-    }
-  }),
+  get: () => realMoveHistory,
   set: (val) => { realMoveHistory = val; },
   configurable: true
 });
 
 function initBoard(fen) {
   realBoard = Array.from({ length: 8 }, () => Array(8).fill(null));
-  fen.split('/').forEach((row, r) => {
+  // Only the placement field: callers sometimes pass a full FEN ("... w KQkq - 0 1"),
+  // which used to add junk pieces past column 7 of the last row.
+  fen.trim().split(/\s+/)[0].split('/').slice(0, 8).forEach((row, r) => {
     let c = 0;
     for (const ch of row) {
       if (/\d/.test(ch)) {
@@ -228,6 +163,33 @@ function isInsufficientMaterial(b) {
   if ((wm === 1 && bm === 0) || (wm === 0 && bm === 1)) return true;
   if (wn === 0 && bn === 0 && wb.length === 1 && bb.length === 1 && wb[0] === bb[0]) return true;
   return false;
+}
+
+// Can `color` still deliver checkmate by any sequence of legal moves?
+// Used when the opponent's flag falls: if not, the game is a draw (FIDE 6.9).
+function canStillMate(color, b) {
+  let minors = 0, knights = 0;
+  const bishopSquares = new Set();
+  let oppHasOnlyKing = true;
+  for (let r = 0; r < 8; r++) {
+    for (let c = 0; c < 8; c++) {
+      const p = b[r][c];
+      if (!p) continue;
+      const t = p.types || [p.type];
+      if (p.color !== color) {
+        if (t.some(x => x !== 'K')) oppHasOnlyKing = false;
+        continue;
+      }
+      if (t.includes('P') || t.includes('R') || t.includes('Q')) return true;
+      if (t.includes('N')) { knights++; minors++; }
+      else if (t.includes('B')) { bishopSquares.add((r + c) % 2); minors++; }
+    }
+  }
+  if (minors === 0) return false;              // lone king
+  if (!oppHasOnlyKing) return true;            // a helpmate is possible
+  if (minors === 1) return false;              // K+N or K+B vs K
+  if (knights === 0 && bishopSquares.size === 1) return false; // same-coloured bishops only
+  return true;
 }
 
 function movesForPieceType(type, r, c, b, enPassantSquare, castlingRights, color) {
@@ -489,7 +451,9 @@ function updateCastlingAfterMove(piece, from, to) {
 }
 
 // --- FEN/PGN IMPORT & EXPORT --------------------------------------------------
-function isValidFen(fenStr) {
+// strict = also reject positions that cannot occur in a normal game (used for user imports;
+// variants like Draft Mode can legitimately create such positions internally)
+function isValidFen(fenStr, strict = false) {
   if (!fenStr) return false;
   const parts = fenStr.trim().split(/\s+/);
   const rows = parts[0].split('/');
@@ -520,25 +484,29 @@ function isValidFen(fenStr) {
 
   if (wKingCount !== 1 || bKingCount !== 1) return false;
 
-  try {
-    const tempBoard = Array(8).fill(null).map(() => Array(8).fill(null));
-    for (let r = 0; r < 8; r++) {
-      let c = 0;
-      for (const ch of rows[r]) {
-        if (/\d/.test(ch)) {
-          c += parseInt(ch);
-        } else {
-          const color = (ch === ch.toUpperCase()) ? 'w' : 'b';
-          tempBoard[r][c] = { type: ch.toUpperCase(), color: color, types: [ch.toUpperCase()] };
-          c++;
-        }
+  // Build the position and check it can actually occur
+  const tempBoard = Array.from({ length: 8 }, () => Array(8).fill(null));
+  for (let r = 0; r < 8; r++) {
+    let c = 0;
+    for (const ch of rows[r]) {
+      if (/\d/.test(ch)) {
+        c += parseInt(ch);
+      } else {
+        const up = ch.toUpperCase();
+        // Pawns can never stand on the first or last rank
+        if (strict && up === 'P' && (r === 0 || r === 7)) return false;
+        tempBoard[r][c] = { type: up, color: ch === up ? 'w' : 'b', types: [up] };
+        c++;
       }
     }
-    const turnChar = (parts[1] && parts[1] === 'b') ? 'b' : 'w';
-    const opponentColor = turnChar === 'w' ? 'b' : 'w';
-  } catch (e) {
-    return false;
   }
+  if (parts[1] && parts[1] !== 'w' && parts[1] !== 'b') return false;
+  if (parts[2] && !/^(-|[KQkq]{1,4})$/.test(parts[2])) return false;
+  if (parts[3] && !/^(-|[a-h][36])$/.test(parts[3])) return false;
+  const turnChar = parts[1] === 'b' ? 'b' : 'w';
+  const opponentColor = turnChar === 'w' ? 'b' : 'w';
+  // The side that just moved cannot be left in check (this also rules out touching kings)
+  if (strict && inCheck(opponentColor, tempBoard)) return false;
 
   return true;
 }
@@ -622,6 +590,17 @@ function exportPgn() {
 
 function importPgn(pgnStr) {
   const backup = cloneState();
+  const backupHistory = realMoveHistory.slice();
+  const backupBoardHistory = boardHistory.slice();
+  const backupOver = over;
+  const backupVariants = window.variants ? {
+    diceChessEnabled: window.variants.diceChessEnabled,
+    fogOfWarEnabled: window.variants.fogOfWarEnabled,
+    draftEnabled: window.variants.draftEnabled,
+    identityTheftEnabled: window.variants.identityTheftEnabled,
+    identityTheftMode: window.variants.identityTheftMode,
+    handAndBrainEnabled: window.variants.handAndBrainEnabled
+  } : null;
   const preservedDice = (window.variants && window.variants.allowedDiceTypes) ? [...window.variants.allowedDiceTypes] : [];
   try {
     const varMatch = pgnStr.match(/\[(?:ChessologyVariant|Variant)\s+"Identity\s+Theft\s+\((.*?)\)"]/i);
@@ -657,103 +636,124 @@ function importPgn(pgnStr) {
       throw new Error("Invalid FEN layout in PGN headers");
     }
 
-    const body = pgnStr.replace(/\[.*?\]/g, "").trim();
-    const tokenRegex = /(\d+\.+)|(\{([^}]*)\})|(\S+)/g;
+    // Strip header tags only (lines starting with "["), so a "]" inside a comment is safe
+    const body = pgnStr.replace(/^\s*\[[^\]]*\]\s*$/gm, "").trim();
+    const tokenRegex = /(\{[^}]*\})|(;[^\n]*)|(\()|(\))|(\$\d+)|(\d+\.+)|([^\s(){};]+)/g;
     let tokenMatch;
     const parsedMoves = [];
+    let variationDepth = 0;
 
     while ((tokenMatch = tokenRegex.exec(body)) !== null) {
-      if (tokenMatch[1]) continue;
-      if (tokenMatch[2]) {
-        const comment = tokenMatch[3].trim();
+      const [, braceComment, lineComment, openParen, closeParen, nag, moveNum, word] = tokenMatch;
+      if (openParen) { variationDepth++; continue; }
+      if (closeParen) { variationDepth = Math.max(0, variationDepth - 1); continue; }
+      if (variationDepth > 0) continue;           // side lines are not part of the main line
+      if (lineComment || nag || moveNum) continue;
+      if (braceComment) {
+        const comment = braceComment.slice(1, -1).trim();
         const lastMv = parsedMoves[parsedMoves.length - 1];
         if (lastMv && comment.startsWith("Dice:")) {
-          const diceStr = comment.substring(5).trim();
-          lastMv.dice = diceStr.split(",").map(s => s.trim()).filter(Boolean);
+          lastMv.dice = comment.substring(5).split(",").map(x => x.trim()).filter(Boolean);
+        } else if (lastMv && comment.startsWith("Powers:")) {
+          lastMv.powers = comment.substring(7).split(",").map(x => x.trim()).filter(t => /^[PNBRQK]$/.test(t));
         }
         continue;
       }
-      if (tokenMatch[4]) {
-        const tok = tokenMatch[4];
-        if (tok === "*" || tok === "1-0" || tok === "0-1" || tok === "1/2-1/2") continue;
-        parsedMoves.push({ san: tok, dice: null });
+      if (word) {
+        if (word === "*" || word === "1-0" || word === "0-1" || word === "1/2-1/2") continue;
+        // "12.e4" written without a space
+        const tok = word.replace(/^\d+\.+/, "");
+        if (!tok) continue;
+        parsedMoves.push({ san: tok, dice: null, powers: null });
       }
     }
 
     if (parsedMoves.length === 0) {
       if (window.app && window.app.renderAll) window.app.renderAll();
-      return;
+      return true;
     }
 
     // SAN normalizer - removes annotation noise for robust matching
     const normSan = s => s
+      .replace(/[!?]+$/g, "")
       .replace(/[+#]/g, "")
       .replace(/0/g, "O")
-      .replace(/[-\u2013\u2014\u2011]/g, "-")
+      .replace(/[-–—‑]/g, "-")
       .replace(/x/g, "")
       .replace(/[=\/()]/g, "")
       .replace(/e\.p\.?/g, "")
       .trim();
 
-    for (const parsedMv of parsedMoves) {
+    for (let moveIdx = 0; moveIdx < parsedMoves.length; moveIdx++) {
+      const parsedMv = parsedMoves[moveIdx];
       if (window.variants.diceChessEnabled) {
         window.variants.allowedDiceTypes = parsedMv.dice || [];
       }
-      const move = parsedMv.san;
-      const nxt = allLegalMoves(turn, realBoard, enPassantSquare, castling);
+      const move = parsedMv.san.replace(/[!?]+$/, "");
+      const nm = normSan(move);
+      const isCastleTok = /^O-O(-O)?$/.test(nm);
+      const destMatch = nm.match(/([a-h][1-8])([QRBN])?$/);
+      const destSq = destMatch ? destMatch[1] : null;
+      const promoLetter = destMatch && destMatch[2] ? destMatch[2] : null;
+
+      // Replays accept any legal chess move: dice / brain limits applied when the move was made, not now
+      const nxt = allLegalMoves(turn, realBoard, enPassantSquare, castling, true);
       let matched = null;
       const candidates = [];
 
       for (const mv of nxt) {
         const rawFlags = mv.flags;
-        const bb = cloneBoard(realBoard);
         const piece = realBoard[mv.from.r][mv.from.c];
+        // Only build SAN for moves that can possibly match this token (much faster on long games)
+        if (isCastleTok ? !rawFlags.castle : (destSq !== squareToAlg(mv.to.r, mv.to.c))) continue;
+
+        // The move generator has no promotion moves; take the piece from the token
+        const isPromoSquare = piece.type === 'P' && (mv.to.r === 0 || mv.to.r === 7);
+        const promo = isPromoSquare ? (promoLetter || null) : null;
+
+        const bb = cloneBoard(realBoard);
         const cap = rawFlags.enp ? { color: turn === 'w' ? 'b' : 'w', type: 'P' } : realBoard[mv.to.r][mv.to.c];
-        const simBoard = applyMv(realBoard, mv.from, mv.to, rawFlags, mv.promo);
+        const simBoard = applyMv(realBoard, mv.from, mv.to, rawFlags, promo);
 
         const nextTurn = turn === 'w' ? 'b' : 'w';
         const simCast = { ...castling };
         if (piece.type === 'K') { if (turn === 'w') { simCast.wK = false; simCast.wQ = false; } else { simCast.bK = false; simCast.bQ = false; } }
-        if (piece.type === 'R') {
-          if (mv.from.r === 7 && mv.from.c === 7) simCast.wK = false;
-          if (mv.from.r === 7 && mv.from.c === 0) simCast.wQ = false;
-          if (mv.from.r === 0 && mv.from.c === 7) simCast.bK = false;
-          if (mv.from.r === 0 && mv.from.c === 0) simCast.bQ = false;
+        for (const sq of [mv.from, mv.to]) {
+          if (sq.r === 7 && sq.c === 7) simCast.wK = false;
+          if (sq.r === 7 && sq.c === 0) simCast.wQ = false;
+          if (sq.r === 0 && sq.c === 7) simCast.bK = false;
+          if (sq.r === 0 && sq.c === 0) simCast.bQ = false;
         }
-        if (mv.to.r === 7 && mv.to.c === 7) simCast.wK = false;
-        if (mv.to.r === 7 && mv.to.c === 0) simCast.wQ = false;
-        if (mv.to.r === 0 && mv.to.c === 7) simCast.bK = false;
-        if (mv.to.r === 0 && mv.to.c === 0) simCast.bQ = false;
         const simEp = rawFlags.dp ? { r: (mv.from.r + mv.to.r) / 2, c: mv.from.c } : null;
 
-        const nextLegal = allLegalMoves(nextTurn, simBoard, simEp, simCast, true);
         const chk = inCheck(nextTurn, simBoard);
-        const isMate = nextLegal.length === 0 && chk;
+        const isMate = chk && allLegalMoves(nextTurn, simBoard, simEp, simCast, true).length === 0;
 
-        const san = moveToSAN(mv.from, mv.to, piece, cap, rawFlags, bb, isMate, chk, mv.promo);
+        const san = moveToSAN(mv.from, mv.to, piece, cap, rawFlags, bb, isMate, chk, promo);
 
-        // Tier 1: normalised match (x, =, 0->O, dashes, +, #, e.p., parens all stripped)
-        if (normSan(san) === normSan(move) || san === move) {
-          matched = { from: mv.from, to: mv.to, flags: rawFlags, promo: mv.promo, piece, cap, san };
+        // Tier 1: normalised match (x, =, 0->O, dashes, +, #, e.p., !?, parens all stripped)
+        if (normSan(san) === nm || san === move) {
+          matched = { from: mv.from, to: mv.to, flags: rawFlags, promo, piece, cap, san };
           break;
         }
-        candidates.push({ san, mv, rawFlags, piece, cap });
+        candidates.push({ san, mv, rawFlags, piece, cap, promo });
       }
 
-      // Tier 2: fuzzy fallback - match by piece-letter + destination square only
-      // Handles wrong disambiguation, completely absent/wrong capture markers, etc.
-      if (!matched) {
-        const nm = normSan(move);
-        const dest = nm.slice(-2);
+      // Tier 2: fallback - match by piece letter + destination square only
+      // Handles wrong disambiguation, absent/wrong capture markers, etc.
+      if (!matched && destSq) {
         const pieceLetter = /^[NBRQK]/.test(nm) ? nm[0] : 'P';
-        const fuzzy = candidates.filter(c => {
-          const ns = normSan(c.san);
-          return ns.slice(-2) === dest && (pieceLetter === 'P' ? c.piece.type === 'P' : c.piece.type === pieceLetter);
-        });
+        const fuzzy = candidates.filter(c => c.piece.type === pieceLetter);
         if (fuzzy.length === 1) {
           const fz = fuzzy[0];
-          matched = { from: fz.mv.from, to: fz.mv.to, flags: fz.rawFlags, promo: fz.mv.promo, piece: fz.piece, cap: fz.cap, san: fz.san };
+          matched = { from: fz.mv.from, to: fz.mv.to, flags: fz.rawFlags, promo: fz.promo, piece: fz.piece, cap: fz.cap, san: fz.san };
         }
+      }
+
+      if (!matched) {
+        // Stop instead of silently skipping: skipping corrupts every later move
+        const moveNo = Math.floor(realMoveHistory.length / 2) + 1;
+        throw new Error(`Move ${moveNo}${turn === 'w' ? '.' : '...'} "${parsedMv.san}" is not legal in this position.`);
       }
 
       if (matched) {
@@ -770,16 +770,25 @@ function importPgn(pgnStr) {
         turn = turn === 'w' ? 'b' : 'w';
         if (prev === 'b') fullMoveNumber++;
 
-        realMoveHistory.push({
+        const histEntry = {
           san: matched.san,
           turn: prev,
           cap,
           dice: window.variants.diceChessEnabled ? [...window.variants.allowedDiceTypes] : null
-        });
+        };
+        // Identity Theft (append): re-apply the powers the player kept after trimming
+        if (parsedMv.powers && parsedMv.powers.length) {
+          const moved = realBoard[to.r][to.c];
+          if (moved) {
+            moved.types = [...parsedMv.powers];
+            moved.types.sort((a, b) => (PIECE_VALUES[b] || 0) - (PIECE_VALUES[a] || 0));
+            moved.type = moved.types[0];
+          }
+          histEntry.powers = [...parsedMv.powers];
+        }
+        realMoveHistory.push(histEntry);
         lastMove = { from, to };
         viewIndex = realMoveHistory.length;
-      } else {
-        console.warn('[PGN] Skipped unrecognised move token:', move);
       }
     }
 
@@ -810,9 +819,16 @@ function importPgn(pgnStr) {
     if (window.app && window.app.renderAll) window.app.renderAll();
   } catch (err) {
     restoreState(backup);
+    realMoveHistory = backupHistory;
+    boardHistory = backupBoardHistory;
+    over = backupOver;
+    viewIndex = realMoveHistory.length;
+    if (backupVariants) Object.assign(window.variants, backupVariants);
     alert("Error importing PGN: " + err.message);
     if (window.app && window.app.renderAll) window.app.renderAll();
+    return false;
   }
+  return true;
 }
 
 window.getVisibleSquares = function(playerColor) {
