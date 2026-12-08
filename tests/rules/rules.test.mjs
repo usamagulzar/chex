@@ -47,6 +47,15 @@ await t('joiner can read the game once it exists', get(ref(joinDb,'games/game123
 await t('outsider cannot read the game', get(ref(malDb,'games/game123')), false);
 await t('host records the game in the joiner list', set(ref(hostDb,'user_games/alice_one/game123'),Date.now()), true);
 await t('game between Chex guests', set(ref(hostDb,'games/game456'),{...game,host:'chexqwerty',joiner:'chexasdfgh'}), true);
+// The exact update sendMove() makes, for both seatings of black
+const { serverTimestamp: rtdbNow } = await import('firebase/database');
+const mv = (pgn, side, t) => ({pgn, activeSide:side, lastMoveTime:rtdbNow(), [t]:299000, currentDice:null});
+await t('white (host) move as sent by the app', update(ref(hostDb,'games/game456'), mv('1. e4','b','time_w')), true);
+await t('black (joiner) reply as sent by the app', update(ref(joinDb,'games/game456'), mv('1. e4 e5','w','time_b')), true);
+await t('host as black: game created', set(ref(hostDb,'games/game457'),{...game,host:'chexqwerty',joiner:'chexasdfgh',hostColor:'b'}), true);
+await t('host as black: white (joiner) move', update(ref(joinDb,'games/game457'), mv('1. e4','b','time_w')), true);
+await t('host as black: black (host) reply', update(ref(hostDb,'games/game457'), mv('1. e4 e5','w','time_b')), true);
+await t('host as black: joiner presence', set(ref(joinDb,'games/game457/presence/chexasdfgh'), true), true);
 await t('host name with HTML refused', set(ref(hostDb,'games/game999'),{...game,host:'<img src=x onerror=alert(1)>'}), false);
 await t('joiner sends a move', update(ref(joinDb,'games/game123'),{pgn:'1. e4 *',activeSide:'b'}), true);
 await t('outsider cannot write', update(ref(malDb,'games/game123'),{pgn:'hack'}), false);
