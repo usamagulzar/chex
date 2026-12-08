@@ -47,12 +47,18 @@ service cloud.firestore {
       return resource.data.targetUid == null || resource.data.targetUid == request.auth.uid;
     }
 
+    // Guest names: "chex" + 6 letters (ChexQWERTY, current) or "guest" + letters/digits
+    // (older versions: GuestQVLSPA, Guest123456789). Names are compared lowercased.
+    function isNewGuestName(name) {
+      return name.matches('^chex[a-z]{6}$');
+    }
+
     // The sender name must be a guest name or a username this account owns.
-    // Guest names are "guest" + letters/digits: older versions of the app made names
-    // like GuestQVLSPA, newer ones Guest123456789. Registered usernames can never
-    // start with "guest" (see usernames below), so this cannot be used to pose as one.
+    // New usernames can never look like a guest name (see usernames below); the
+    // exists() check also protects anyone who registered a chex-style name earlier.
     function ownsName(name) {
       return name.matches('^guest[a-z0-9]{1,15}$')
+        || (isNewGuestName(name) && !exists(/databases/$(database)/documents/usernames/$(name)))
         || (exists(/databases/$(database)/documents/usernames/$(name))
             && get(/databases/$(database)/documents/usernames/$(name)).data.uid == request.auth.uid);
     }
@@ -64,6 +70,7 @@ service cloud.firestore {
       allow create: if googleSignedIn()
         && usernameKey.matches('^[a-z0-9_.]{6,20}$')
         && !usernameKey.matches('^guest.*')
+        && !isNewGuestName(usernameKey)
         && request.resource.data.keys().hasOnly(['uid', 'display'])
         && request.resource.data.uid == request.auth.uid
         && safeUsername(request.resource.data.display)

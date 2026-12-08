@@ -19,12 +19,28 @@ const db = firebase.firestore();
 try { db.settings({ experimentalAutoDetectLongPolling: true, merge: true }); } catch (e) {}
 const rtdb = firebase.database();
 
-// 9 random digits: with only 4, two guests often got the same name and each other's challenges
+// Guest names are "Chex" + 6 random capital letters, e.g. ChexQWERTY
+// (26^6, about 309 million names, so two guests practically never collide).
 function randomGuestName() {
-  const buf = new Uint32Array(1);
-  crypto.getRandomValues(buf);
-  return 'Guest' + String(buf[0] % 1000000000).padStart(9, '0');
+  const LETTERS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
+  const buf = new Uint8Array(1);
+  let name = 'Chex';
+  while (name.length < 10) {
+    crypto.getRandomValues(buf);
+    if (buf[0] < 234) name += LETTERS[buf[0] % 26]; // 234 = 9 * 26: skip values that would bias the pick
+  }
+  return name;
 }
+
+// A guest name in the current format (ChexABCDEF) or an older one (Guest123456789,
+// GuestQVLSPA). Registered usernames can never look like either (see claimUsername).
+function isGuestName(name) {
+  return typeof name === 'string' && /^(chex[a-z]{6}|guest[a-z0-9]{1,15})$/i.test(name);
+}
+function isNewGuestName(name) {
+  return typeof name === 'string' && /^chex[a-z]{6}$/i.test(name);
+}
+window.isGuestName = isGuestName;
 
 window.auth = {
   username: null,
@@ -53,8 +69,11 @@ window.auth = {
   init() {
     // 1. Check local storage for existing username
     let storedUsername = localStorage.getItem('chessology_username');
-    if (!storedUsername) {
-      // 2. Generate a random guest username if none exists
+    // 2. Generate a random guest username if none exists. An older-style guest
+    //    name (Guest...) is swapped for a Chex name too, unless an online game
+    //    is being restored in this tab (that game knows the player by the old name).
+    const restoringGame = !!sessionStorage.getItem('chessology_session');
+    if (!storedUsername || (isGuestName(storedUsername) && !isNewGuestName(storedUsername) && !restoringGame)) {
       storedUsername = randomGuestName();
       localStorage.setItem('chessology_username', storedUsername);
     }
@@ -92,7 +111,7 @@ window.auth = {
 
         if (user.isAnonymous) {
           let currentName = localStorage.getItem('chessology_username') || '';
-          if (!currentName.toLowerCase().startsWith('guest')) {
+          if (!isGuestName(currentName)) {
             const guestName = randomGuestName();
             this.setUsername(guestName);
           }
@@ -134,8 +153,8 @@ window.auth = {
         // Security check: if they are logged out, they MUST use a Guest username.
         // If they used Inspect Element to forge a custom name in localStorage, boot them.
         let currentName = localStorage.getItem('chessology_username') || '';
-        if (!currentName.toLowerCase().startsWith('guest')) {
-          console.warn("Unauthenticated user detected with custom username. Reverting to Guest.");
+        if (!isGuestName(currentName)) {
+          console.warn("Unauthenticated user detected with custom username. Reverting to a guest name.");
           const guestName = randomGuestName();
           this.setUsername(guestName);
         }
@@ -154,7 +173,7 @@ window.auth = {
   },
 
   setUsername(newUsername) {
-    if (!this.isAuthenticated && !newUsername.toLowerCase().startsWith('guest')) {
+    if (!this.isAuthenticated && !isGuestName(newUsername)) {
       console.warn("Security Error: Cannot set a custom username without authenticating first.");
       return;
     }
@@ -198,7 +217,7 @@ window.auth = {
       return { success: false, message: "Sign in with Google to claim a username" };
     }
     if (!requestedUsername || requestedUsername.length < 6) return { success: false, message: "Username must be at least 6 characters" };
-    if (requestedUsername.toLowerCase().startsWith('guest')) return { success: false, message: "Cannot claim a guest username" };
+    if (requestedUsername.toLowerCase().startsWith('guest') || isNewGuestName(requestedUsername)) return { success: false, message: "That looks like a guest name. Please choose another." };
     if (!/^[a-zA-Z0-9_\.]+$/.test(requestedUsername)) return { success: false, message: "Only letters, numbers, underscores, and dots allowed" };
 
     const cleanUsername = requestedUsername.trim();

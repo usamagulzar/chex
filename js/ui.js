@@ -92,7 +92,7 @@ window.ui = {
     // and the anti-tamper check). Reusing that invariant here means the
     // correct button shows immediately on load instead of flashing "Sign In"
     // for a moment while Firebase catches up.
-    const isSignedIn = !!(auth.username && !auth.username.toLowerCase().startsWith('guest'));
+    const isSignedIn = !!(auth.username && !window.isGuestName(auth.username));
 
     if (isSignedIn) {
       if (signInBtn) signInBtn.style.display = 'none';

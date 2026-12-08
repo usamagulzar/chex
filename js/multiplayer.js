@@ -26,7 +26,7 @@ window.multi = {
   initPeer() {
     this.peerId = (window.auth && window.auth.username) 
       ? window.auth.username.toLowerCase() 
-      : ('guest' + Math.floor(Math.random() * 10000));
+      : ('guest' + Math.floor(Math.random() * 10000)); // placeholder until auth.init() sets the real name
       
     if (window.ui && typeof window.ui.syncAuthUI === 'function') {
       window.ui.syncAuthUI();

@@ -23,6 +23,8 @@ const ch = (sender,senderUid,target,targetUid)=>({sender,senderUid,target,target
 await t('send challenge as your own username', setDoc(doc(alice,'challenges/c1'), ch('alice_one','aliceUid0001','guest000000123',null)), true);
 const guestA = anon('guestUidA001').firestore();
 await t('send challenge as a guest name', setDoc(doc(guestA,'challenges/c2'), ch('guest000000777','guestUidA001','alice_one','aliceUid0001')), true);
+await t('send challenge with a Chex guest name', setDoc(doc(guestA,'challenges/c2n'), ch('chexqwerty','guestUidA001','alice_one','aliceUid0001')), true);
+await t('chex-style username claim refused', runTransaction(mal, async tx=>{ tx.set(doc(mal,'usernames/chexabcdef'),{uid:'malUid000001',display:'ChexABCDEF'}); tx.set(doc(mal,'users/malUid000001'),{username:'ChexABCDEF'}); }), false);
 await t('send challenge with an old-style guest name (letters)', setDoc(doc(guestA,'challenges/c2b'), ch('guestqvlspa','guestUidA001','alice_one','aliceUid0001')), true);
 await t('send challenge pretending to be alice refused', setDoc(doc(guestA,'challenges/c3'), ch('alice_one','guestUidA001','guest000000123',null)), false);
 await t('target accepts challenge', updateDoc(doc(alice,'challenges/c2'),{status:'accepted',joinerUid:'aliceUid0001'}), true);
@@ -44,6 +46,7 @@ await t('host creates game', set(ref(hostDb,'games/game123'),game), true);
 await t('joiner can read the game once it exists', get(ref(joinDb,'games/game123')), true);
 await t('outsider cannot read the game', get(ref(malDb,'games/game123')), false);
 await t('host records the game in the joiner list', set(ref(hostDb,'user_games/alice_one/game123'),Date.now()), true);
+await t('game between Chex guests', set(ref(hostDb,'games/game456'),{...game,host:'chexqwerty',joiner:'chexasdfgh'}), true);
 await t('host name with HTML refused', set(ref(hostDb,'games/game999'),{...game,host:'<img src=x onerror=alert(1)>'}), false);
 await t('joiner sends a move', update(ref(joinDb,'games/game123'),{pgn:'1. e4 *',activeSide:'b'}), true);
 await t('outsider cannot write', update(ref(malDb,'games/game123'),{pgn:'hack'}), false);
