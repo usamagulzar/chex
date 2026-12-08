@@ -244,7 +244,10 @@ window.multi = {
           initialPayload.time_w = data.clockConfig.wTime * 1000;
           initialPayload.time_b = data.clockConfig.bTime * 1000;
         }
-        rtdb.ref('games/' + this.gameId).set(initialPayload);
+        // Listen only once the game exists on the server: a listener that reaches
+        // Firebase first is refused by the read rules and silently goes dead.
+        const gameCreated = rtdb.ref('games/' + this.gameId).set(initialPayload)
+          .catch(err => console.warn('[chex sync] creating the game failed', err));
 
         // Save game references in player lists
         rtdb.ref(`user_games/${this.peerId}/${this.gameId}`).set(timestamp);
@@ -257,7 +260,8 @@ window.multi = {
             clockConfig: data.clockConfig
           });
         }
-        this.setupGameListeners();
+        const gameId = this.gameId;
+        gameCreated.then(() => { if (this.gameId === gameId && this.active) this.setupGameListeners(); });
       } else if (data.status === 'declined') {
         if (this.challengeTimeout) clearTimeout(this.challengeTimeout);
         this.unsubActiveChallenge();
@@ -557,7 +561,20 @@ if (data.currentDice !== undefined && window.variants && window.variants.diceChe
       }
     };
     
-    gameRef.on('value', this.unsubGame);
+    // If Firebase cancels the listener (e.g. permission refused during a reconnect),
+    // say so and attach it again instead of going quiet.
+    const id = this.gameId, handler = this.unsubGame;
+    const onCancel = err => {
+      console.warn(`[chex sync] game ${id}: live listener cancelled, re-attaching`, err);
+      setTimeout(() => {
+        if (this.active && this.gameId === id && this.unsubGame === handler) {
+          gameRef.on('value', handler, onCancel);
+          this.resyncGame('listener re-attached');
+        }
+      }, 1000);
+    };
+    gameRef.on('value', handler, onCancel);
+    console.debug(`[chex sync] game ${id}: live listener attached (${this.isHost ? 'host' : 'joiner'}, ${this.myColor})`);
     this.addResyncTriggers();
   },
 
