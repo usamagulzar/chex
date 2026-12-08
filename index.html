@@ -631,6 +631,32 @@ if (window.visualViewport) {
     if (installBtn) installBtn.style.display = 'none';
   };
 </script>
+<script>
+  // Nothing on the page is selectable, long-pressable or draggable,
+  // except fields you type into. (The board uses pointer events, not
+  // native drag-and-drop, so piece dragging is unaffected.)
+  (function () {
+    const isField = (t) => !!(t && t.closest && t.closest('input, textarea, select, [contenteditable]:not([contenteditable="false"])'));
+    const targetEl = (e) => (e.target && e.target.nodeType === 1) ? e.target : e.target && e.target.parentElement;
+    document.addEventListener('selectstart', (e) => { if (!isField(targetEl(e))) e.preventDefault(); });
+    document.addEventListener('dragstart', (e) => { if (!isField(targetEl(e))) e.preventDefault(); });
+    document.addEventListener('contextmenu', (e) => { if (!isField(targetEl(e))) e.preventDefault(); });
+    document.addEventListener('keydown', (e) => {
+      if ((e.ctrlKey || e.metaKey) && (e.key === 'a' || e.key === 'A') && !isField(document.activeElement)) {
+        e.preventDefault();
+        const sel = window.getSelection && window.getSelection();
+        if (sel) sel.removeAllRanges();
+      }
+    });
+    const noDrag = (root) => root.querySelectorAll && root.querySelectorAll('img').forEach((img) => img.setAttribute('draggable', 'false'));
+    noDrag(document);
+    new MutationObserver((muts) => muts.forEach((m) => m.addedNodes.forEach((n) => {
+      if (n.nodeType !== 1) return;
+      if (n.tagName === 'IMG') n.setAttribute('draggable', 'false');
+      noDrag(n);
+    }))).observe(document.documentElement, { childList: true, subtree: true });
+  })();
+</script>
 </body>
 </html>
 
