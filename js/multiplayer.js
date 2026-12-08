@@ -59,8 +59,10 @@ window.multi = {
           const timestamp = games[gameId];
           if (timestamp < oneDayAgo) {
             console.log(`Cleaning up old game room: ${gameId}`);
-            rtdb.ref(`games/${gameId}`).remove().catch(()=>{});
-            rtdb.ref(`user_games/${this.peerId}/${gameId}`).remove().catch(()=>{});
+            // Remove the list entry first: the rules check game membership, which needs the game to still exist
+            rtdb.ref(`user_games/${this.peerId}/${gameId}`).remove()
+              .catch(()=>{})
+              .then(() => rtdb.ref(`games/${gameId}`).remove().catch(()=>{}));
           }
         }
       });
@@ -91,6 +93,8 @@ window.multi = {
             this._seenChallengeIds.add(id);
 
             const data = change.doc.data();
+            // Don't interrupt a game in progress with a challenge popup
+            if (this.active && window.app && window.app.gameState === 'playing' && !over) return;
             const createdAtTime = data.createdAt ? data.createdAt.toDate().getTime() : Date.now();
             const age = Date.now() - createdAtTime;
             
@@ -289,8 +293,16 @@ window.multi = {
 
       // Wait for host to create the game node in RTDB to know our color
       const gameRef = rtdb.ref('games/' + challengeId);
+      const joinTimeout = setTimeout(() => {
+        gameRef.off('value', listener);
+        if (!this.active) {
+          this.gameId = null;
+          alert('The other player did not start the game. Please try again.');
+        }
+      }, 20000);
       const listener = gameRef.on('value', (snapshot) => {
         if (snapshot.exists()) {
+          clearTimeout(joinTimeout);
           gameRef.off('value', listener);
           challengeRef.delete().catch(()=>{}); // Clean up the challenge doc
           

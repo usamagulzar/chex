@@ -1,0 +1,121 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    function googleSignedIn() {
+      return signedIn() && request.auth.token.firebase.sign_in_provider == 'google.com';
+    }
+
+    function safeUsername(value) {
+      return value is string && value.matches('^[A-Za-z0-9_.]{6,20}$');
+    }
+
+    function safeLowerUsername(value) {
+      return value is string && value.matches('^[a-z0-9_.]{6,20}$');
+    }
+
+    function safeChallengeCreate(data) {
+      return data.keys().hasOnly(['sender', 'senderUid', 'target', 'targetUid', 'status', 'variants', 'colorReq', 'clockConfig', 'createdAt'])
+        && safeLowerUsername(data.sender)
+        && data.senderUid is string
+        && safeLowerUsername(data.target)
+        && (data.targetUid == null || data.targetUid is string)
+        && data.status == 'pending'
+        && data.variants is map
+        && data.colorReq in ['w', 'b', 'random']
+        && data.clockConfig is map
+        && data.createdAt is timestamp;
+    }
+
+    function challengeFieldsUnchanged() {
+      return request.resource.data.sender == resource.data.sender
+        && request.resource.data.senderUid == resource.data.senderUid
+        && request.resource.data.target == resource.data.target
+        && request.resource.data.targetUid == resource.data.targetUid
+        && request.resource.data.variants == resource.data.variants
+        && request.resource.data.colorReq == resource.data.colorReq
+        && request.resource.data.clockConfig == resource.data.clockConfig
+        && request.resource.data.createdAt == resource.data.createdAt;
+    }
+
+    // The caller is the challenge's target (guests have no usernames doc, so targetUid is null)
+    function isChallengeTarget() {
+      return resource.data.targetUid == null || resource.data.targetUid == request.auth.uid;
+    }
+
+    // The sender name must be a guest name or a username this account owns
+    function ownsName(name) {
+      return name.matches('^guest[0-9]+$')
+        || (exists(/databases/$(database)/documents/usernames/$(name))
+            && get(/databases/$(database)/documents/usernames/$(name)).data.uid == request.auth.uid);
+    }
+
+    match /usernames/{usernameKey} {
+      allow read: if true;
+      // One username per account, never a guest-style name, and it must match the users/{uid} doc
+      // written in the same transaction (see auth.claimUsername).
+      allow create: if googleSignedIn()
+        && usernameKey.matches('^[a-z0-9_.]{6,20}$')
+        && !usernameKey.matches('^guest.*')
+        && request.resource.data.keys().hasOnly(['uid', 'display'])
+        && request.resource.data.uid == request.auth.uid
+        && safeUsername(request.resource.data.display)
+        && request.resource.data.display.lower() == usernameKey
+        && !exists(/databases/$(database)/documents/users/$(request.auth.uid))
+        && getAfter(/databases/$(database)/documents/users/$(request.auth.uid)).data.username.lower() == usernameKey;
+      allow update, delete: if false;
+    }
+
+    match /users/{uid} {
+      allow read: if googleSignedIn() && request.auth.uid == uid;
+      // Created once, together with the usernames doc it points to. No renames: a rename
+      // would let an account take over someone else's name.
+      allow create: if googleSignedIn()
+        && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(['username'])
+        && safeUsername(request.resource.data.username)
+        && getAfter(/databases/$(database)/documents/usernames/$(request.resource.data.username.lower())).data.uid == request.auth.uid;
+      allow update: if false;
+      allow delete: if googleSignedIn() && request.auth.uid == uid;
+    }
+
+    match /challenges/{challengeId} {
+      // Reads stay open to signed-in users because the client listens with a query on `target`.
+      // Tighten this together with that query (e.g. query on targetUid) if you need privacy.
+      allow read: if signedIn();
+      allow create: if signedIn()
+        && safeChallengeCreate(request.resource.data)
+        && request.resource.data.senderUid == request.auth.uid
+        && ownsName(request.resource.data.sender);
+      // Accept: the target sets status=accepted and its own joinerUid.
+      // Decline: the target sets status=declined and nothing else.
+      allow update: if signedIn()
+        && resource.data.status == 'pending'
+        && isChallengeTarget()
+        && challengeFieldsUnchanged()
+        && (
+          (request.resource.data.status == 'accepted'
+            && request.resource.data.joinerUid == request.auth.uid
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'joinerUid']))
+          ||
+          (request.resource.data.status == 'declined'
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status']))
+        );
+      // Only the people involved can delete (sender cleanup, target expiry, joiner after accepting)
+      allow delete: if signedIn() && (
+        resource.data.senderUid == request.auth.uid
+        || isChallengeTarget()
+        || resource.data.get('joinerUid', null) == request.auth.uid
+      );
+    }
+
+    match /games/{gameId} {
+      allow read: if true;
+      allow write: if false;
+    }
+  }
+}
