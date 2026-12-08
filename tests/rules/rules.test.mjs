@@ -1,7 +1,7 @@
 import { initializeTestEnvironment, assertFails, assertSucceeds } from '@firebase/rules-unit-testing';
 import fs from 'fs';
 import { doc, setDoc, updateDoc, deleteDoc, getDoc, runTransaction, serverTimestamp } from 'firebase/firestore';
-import { ref, set, update, remove } from 'firebase/database';
+import { ref, set, update, remove, get } from 'firebase/database';
 let pass=0, fail=0;
 async function t(name, p, ok){ try{ await (ok?assertSucceeds(p):assertFails(p)); pass++; console.log('  ok  ',name);}catch(e){fail++;console.log('  FAIL',name,e.message.slice(0,150));} }
 const env = await initializeTestEnvironment({ projectId: 'demo-chex',
@@ -23,6 +23,7 @@ const ch = (sender,senderUid,target,targetUid)=>({sender,senderUid,target,target
 await t('send challenge as your own username', setDoc(doc(alice,'challenges/c1'), ch('alice_one','aliceUid0001','guest000000123',null)), true);
 const guestA = anon('guestUidA001').firestore();
 await t('send challenge as a guest name', setDoc(doc(guestA,'challenges/c2'), ch('guest000000777','guestUidA001','alice_one','aliceUid0001')), true);
+await t('send challenge with an old-style guest name (letters)', setDoc(doc(guestA,'challenges/c2b'), ch('guestqvlspa','guestUidA001','alice_one','aliceUid0001')), true);
 await t('send challenge pretending to be alice refused', setDoc(doc(guestA,'challenges/c3'), ch('alice_one','guestUidA001','guest000000123',null)), false);
 await t('target accepts challenge', updateDoc(doc(alice,'challenges/c2'),{status:'accepted',joinerUid:'aliceUid0001'}), true);
 await setDoc(doc(guestA,'challenges/c4'), ch('guest000000777','guestUidA001','alice_one','aliceUid0001'));
@@ -38,7 +39,11 @@ const hostDb = anon('hostUid00001').database(), joinDb = anon('joinUid00001').da
 const game = {host:'guest000000777',hostUid:'hostUid00001',joiner:'alice_one',joinerUid:'joinUid00001',hostColor:'w',
   variants:{diceChessEnabled:false,fogOfWarEnabled:false,draftEnabled:false,identityTheftEnabled:false},
   clockConfig:{wTime:300,bTime:300,wInc:0,bInc:0},pgn:'',draft_w:'',draft_b:'',draftLocked_w:false,draftLocked_b:false,createdAt:Date.now(),lastMoveTime:Date.now()};
+await t('joiner cannot read the game before the host creates it', get(ref(joinDb,'games/game123')), false);
 await t('host creates game', set(ref(hostDb,'games/game123'),game), true);
+await t('joiner can read the game once it exists', get(ref(joinDb,'games/game123')), true);
+await t('outsider cannot read the game', get(ref(malDb,'games/game123')), false);
+await t('host records the game in the joiner list', set(ref(hostDb,'user_games/alice_one/game123'),Date.now()), true);
 await t('host name with HTML refused', set(ref(hostDb,'games/game999'),{...game,host:'<img src=x onerror=alert(1)>'}), false);
 await t('joiner sends a move', update(ref(joinDb,'games/game123'),{pgn:'1. e4 *',activeSide:'b'}), true);
 await t('outsider cannot write', update(ref(malDb,'games/game123'),{pgn:'hack'}), false);

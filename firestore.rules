@@ -47,9 +47,12 @@ service cloud.firestore {
       return resource.data.targetUid == null || resource.data.targetUid == request.auth.uid;
     }
 
-    // The sender name must be a guest name or a username this account owns
+    // The sender name must be a guest name or a username this account owns.
+    // Guest names are "guest" + letters/digits: older versions of the app made names
+    // like GuestQVLSPA, newer ones Guest123456789. Registered usernames can never
+    // start with "guest" (see usernames below), so this cannot be used to pose as one.
     function ownsName(name) {
-      return name.matches('^guest[0-9]+$')
+      return name.matches('^guest[a-z0-9]{1,15}$')
         || (exists(/databases/$(database)/documents/usernames/$(name))
             && get(/databases/$(database)/documents/usernames/$(name)).data.uid == request.auth.uid);
     }

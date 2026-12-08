@@ -291,40 +291,51 @@ window.multi = {
         joinerUid: joinerUid
       });
 
-      // Wait for host to create the game node in RTDB to know our color
+      // Wait for the host to create the game in the Realtime Database (it holds our colour).
+      // The joiner can only read games/<id> once it exists with our uid in it: a listener
+      // attached before that is refused by the security rules and silently cancelled,
+      // which used to leave the joiner waiting until the timeout. So ask again until the
+      // game is there (a refused read just means "not created yet").
       const gameRef = rtdb.ref('games/' + challengeId);
-      const joinTimeout = setTimeout(() => {
-        gameRef.off('value', listener);
-        if (!this.active) {
-          this.gameId = null;
-          alert('The other player did not start the game. Please try again.');
+      const deadline = Date.now() + 20000;
+      let started = false;
+      const startGame = (data) => {
+        if (started || this.gameId !== challengeId) return;
+        started = true;
+        challengeRef.delete().catch(()=>{}); // Clean up the challenge doc
+        this.active = true;
+        this.opponentId = data.host;
+        this.hostId = data.host;
+        this.hostUid = data.hostUid || null;
+        this.lastMatchVariants = data.variants;
+        this.lastClockConfig = data.clockConfig;
+        this.myColor = data.hostColor === 'w' ? 'b' : 'w';
+
+        if (window.app && window.app.onChallengeAccepted) {
+           window.app.onChallengeAccepted({
+              yourColor: this.myColor,
+              variants: data.variants,
+              clockConfig: data.clockConfig
+           });
         }
-      }, 20000);
-      const listener = gameRef.on('value', (snapshot) => {
-        if (snapshot.exists()) {
-          clearTimeout(joinTimeout);
-          gameRef.off('value', listener);
-          challengeRef.delete().catch(()=>{}); // Clean up the challenge doc
-          
-          const data = snapshot.val();
-          this.active = true;
-          this.opponentId = data.host;
-          this.hostId = data.host;
-          this.hostUid = data.hostUid || null;
-          this.lastMatchVariants = data.variants;
-          this.lastClockConfig = data.clockConfig;
-          this.myColor = data.hostColor === 'w' ? 'b' : 'w';
-          
-          if (window.app && window.app.onChallengeAccepted) {
-             window.app.onChallengeAccepted({
-                yourColor: this.myColor,
-                variants: data.variants,
-                clockConfig: data.clockConfig
-             });
-          }
-          this.setupGameListeners();
-        }
-      });
+        this.setupGameListeners();
+      };
+      const tryJoin = () => {
+        if (started || this.gameId !== challengeId) return;
+        gameRef.once('value')
+          .then(snapshot => snapshot.exists() ? startGame(snapshot.val()) : null)
+          .catch(() => {}) // permission denied until the host has created the game
+          .then(() => {
+            if (started || this.gameId !== challengeId) return;
+            if (Date.now() < deadline) {
+              setTimeout(tryJoin, 500);
+            } else if (!this.active) {
+              this.gameId = null;
+              alert('The other player did not start the game. Please try again.');
+            }
+          });
+      };
+      tryJoin();
       return true;
     } catch (err) {
       console.error('Failed to accept challenge:', err);

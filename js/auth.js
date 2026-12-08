@@ -14,6 +14,9 @@ const firebaseConfig = {
 firebase.initializeApp(firebaseConfig);
 const auth = firebase.auth();
 const db = firebase.firestore();
+// Some networks, proxies and privacy extensions break Firestore's streaming
+// connection; let the SDK fall back to long-polling when that happens.
+try { db.settings({ experimentalAutoDetectLongPolling: true, merge: true }); } catch (e) {}
 const rtdb = firebase.database();
 
 // 9 random digits: with only 4, two guests often got the same name and each other's challenges
