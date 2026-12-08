@@ -1020,3 +1020,10 @@ img, svg, a {
   -webkit-user-drag: none;
   user-drag: none;
 }
+
+/* Captured piece fading out under the piece that took it (see animatePieceMoves) */
+.piece.piece-ghost {
+  position: absolute; inset: 3%;
+  display: flex; align-items: center; justify-content: center;
+  pointer-events: none; z-index: 1;
+}

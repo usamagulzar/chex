@@ -231,6 +231,9 @@ if ((isEvalVisible || isBestMoveVisible) && window.analysis && !window.variants.
     const el = document.getElementById('boardEl');
 	const existingOverlay = document.getElementById('arrowOverlay');
 
+    // Remember where each piece was drawn, so the next frame can slide moved pieces
+    const prevPieces = this.capturePiecePositions(el);
+
     el.innerHTML = '';
     
     let ckr = -1, ckc = -1;
@@ -339,6 +342,7 @@ if ((isEvalVisible || isBestMoveVisible) && window.analysis && !window.variants.
           } else {
             pe.innerHTML = SVG[piece.color + piece.type];
           }
+          pe.dataset.p = piece.color + pTypes.join('');
           sq.appendChild(pe);
         }
         el.appendChild(sq);
@@ -353,6 +357,132 @@ if ((isEvalVisible || isBestMoveVisible) && window.analysis && !window.variants.
 	    svgOverlay.setAttribute("style", "position: absolute; top: 0; left: 0; width: 100%; height: 100%; pointer-events: none; z-index: 10;");
 	  }
 	  el.appendChild(svgOverlay);
+
+    this.animatePieceMoves(el, prevPieces, hasFog);
+  },
+
+  // --- PIECE MOVE ANIMATION --------------------------------------------------
+  // The board is rebuilt on every render, so moves are animated FLIP-style:
+  // compare where each piece was drawn before with where it is drawn now, and
+  // slide the new element from the old spot. This covers local moves, the
+  // opponent's moves, engine replies, undo / redo and move-list navigation.
+  capturePiecePositions(el) {
+    const out = [];
+    if (!el) return out;
+    el.querySelectorAll('.sq > .piece:not(.piece-ghost)').forEach(pe => {
+      const sq = pe.parentElement;
+      out.push({
+        r: +sq.dataset.r, c: +sq.dataset.c, p: pe.dataset.p,
+        rect: pe.getBoundingClientRect(),   // includes any slide still running
+        html: pe.innerHTML, flip: pe.classList.contains('flip-piece')
+      });
+    });
+    return out;
+  },
+
+  animatePieceMoves(el, prev, hasFog) {
+    const dropSq = this._dropSquare;
+    // Board turned around since the last frame (e.g. "Rotate" pass-and-play):
+    // old screen positions are meaningless, so slide from the source square as
+    // it sits on the board now.
+    const flipChanged = this._prevFlipped !== undefined && this._prevFlipped !== flipped;
+    this._prevFlipped = flipped;
+    if (!prev.length || window.variants.isDraftActive) return;
+    if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    if (!Element.prototype.animate) return;
+
+    const DURATION = 180, EASE = 'cubic-bezier(0.2, 0.8, 0.2, 1)';
+    const key = (r, c) => r * 8 + c;
+    const before = new Map(prev.map(o => [key(o.r, o.c), o]));
+    const now = new Map();
+    el.querySelectorAll('.sq > .piece:not(.piece-ghost)').forEach(pe => {
+      const sq = pe.parentElement;
+      now.set(key(+sq.dataset.r, +sq.dataset.c), { r: +sq.dataset.r, c: +sq.dataset.c, p: pe.dataset.p, pe });
+    });
+
+    // Pieces that left a square, and pieces that arrived on one
+    const gone = prev.filter(o => { const n = now.get(key(o.r, o.c)); return !n || n.p !== o.p; });
+    const arrived = [...now.values()].filter(n => { const o = before.get(key(n.r, n.c)); return !o || o.p !== n.p; });
+
+    // Big changes (new game, FEN / PGN import, jumping far in the move list): just redraw
+    if (gone.length > 4 || arrived.length > 3) return;
+
+    // In-flight slides by square, so a re-render mid-slide finishes on time
+    // instead of starting over (the board re-renders often, e.g. on clock ticks)
+    if (!this._slides) this._slides = new Map();
+    const t0 = performance.now();
+    const live = new Map();
+    this._slides.forEach((v, k) => { if (v.end > t0 + 16) live.set(k, v); });
+    this._slides = live;
+
+    const slide = (pe, fromRect, duration, k, p) => {
+      const to = pe.getBoundingClientRect();
+      const dx = fromRect.left - to.left, dy = fromRect.top - to.top;
+      if (Math.abs(dx) < 1 && Math.abs(dy) < 1) return;
+      this._slides.set(k, { p, end: t0 + duration });
+      pe.style.zIndex = '6';
+      const anim = pe.animate(
+        [{ transform: `translate(${dx}px, ${dy}px)` }, { transform: 'translate(0, 0)' }],
+        { duration, easing: EASE }
+      );
+      anim.onfinish = anim.oncancel = () => { pe.style.zIndex = ''; };
+    };
+
+    // A slide that was still running when the board re-rendered keeps going
+    if (!flipChanged) now.forEach(n => {
+      const k = key(n.r, n.c), o = before.get(k), s = live.get(k);
+      if (o && o.p === n.p && s && s.p === n.p) slide(n.pe, o.rect, s.end - t0, k, n.p);
+    });
+
+    const fromRect = (o, n) => {
+      if (!flipChanged) return o.rect;
+      const src = el.querySelector(`.sq[data-r="${o.r}"][data-c="${o.c}"]`);
+      if (!src) return n.pe.getBoundingClientRect();
+      const sr = src.getBoundingClientRect(), dr = n.pe.parentElement.getBoundingClientRect(), pr = n.pe.getBoundingClientRect();
+      return { left: pr.left + sr.left - dr.left, top: pr.top + sr.top - dr.top };
+    };
+
+    // Match each arrived piece to the nearest piece of the same kind that left;
+    // a promoted piece is matched to the pawn that left.
+    // Fog of War: an opponent piece only slides for the move it actually made
+    // between two squares you can see, so pieces popping in and out of the fog
+    // are never connected by an animation.
+    const myColor = multi.active ? multi.myColor : null;
+    const fogBlocks = (o, n) => hasFog && myColor && n.p[0] !== myColor &&
+      !(lastMove && lastMove.from.r === o.r && lastMove.from.c === o.c && lastMove.to.r === n.r && lastMove.to.c === n.c);
+    const pool = gone.slice();
+    arrived.forEach(n => {
+      let best = -1, bestD = Infinity;
+      pool.forEach((o, i) => {
+        const same = o.p === n.p || (o.p === n.p[0] + 'P' && !n.p.endsWith('P'));
+        if (!same || fogBlocks(o, n)) return;
+        const d = Math.hypot(o.r - n.r, o.c - n.c);
+        if (d < bestD) { bestD = d; best = i; }
+      });
+      if (best < 0) return;
+      const o = pool.splice(best, 1)[0];
+      // Dropped with the mouse / finger: it is already where the user let go
+      if (dropSq && dropSq.r === n.r && dropSq.c === n.c) return;
+      slide(n.pe, fromRect(o, n), DURATION, key(n.r, n.c), n.p);
+    });
+    if (arrived.length) this._dropSquare = null;
+
+    // Whatever is left in the pool was captured: fade it out on its square.
+    // In Fog of War, skip the opponent's pieces so nothing hidden is hinted at.
+    pool.forEach(o => {
+      if (hasFog && myColor && o.p[0] !== myColor) return;
+      const sq = el.querySelector(`.sq[data-r="${o.r}"][data-c="${o.c}"]`);
+      if (!sq) return;
+      const ghost = document.createElement('div');
+      ghost.className = 'piece piece-ghost' + (o.flip ? ' flip-piece' : '');
+      ghost.innerHTML = o.html;
+      sq.appendChild(ghost);
+      const anim = ghost.animate(
+        [{ opacity: 1, transform: 'scale(1)' }, { opacity: 0, transform: 'scale(0.82)' }],
+        { duration: DURATION, easing: 'ease-out' }
+      );
+      anim.onfinish = anim.oncancel = () => ghost.remove();
+    });
   },
 
   generateCompositeSVG(color, types) {
@@ -1731,6 +1861,7 @@ if (window.variants && window.variants.diceChessEnabled) {
 
     pointerId = e.pointerId;
     dragStartSquare = { r, c };
+    this._dropSquare = null;
     isDragging = false;
     dragStartX = e.clientX;
     dragStartY = e.clientY;
@@ -1792,6 +1923,7 @@ if (window.variants && window.variants.diceChessEnabled) {
       if (wasDragged && endSq && dragStartSquare && (endSq.r !== dragStartSquare.r || endSq.c !== dragStartSquare.c)) {
         const mv = legal.find(m => m.r === endSq.r && m.c === endSq.c);
         if (mv) {
+          this._dropSquare = { r: endSq.r, c: endSq.c };
           const mp = board[dragStartSquare.r][dragStartSquare.c];
           if (this.checkPromo(mp, endSq.r, endSq.c)) {
             showPromo(mp.color, p => this.execMove(dragStartSquare.r, dragStartSquare.c, endSq.r, endSq.c, mv, p));
