@@ -16,6 +16,13 @@ const auth = firebase.auth();
 const db = firebase.firestore();
 const rtdb = firebase.database();
 
+// 9 random digits: with only 4, two guests often got the same name and each other's challenges
+function randomGuestName() {
+  const buf = new Uint32Array(1);
+  crypto.getRandomValues(buf);
+  return 'Guest' + String(buf[0] % 1000000000).padStart(9, '0');
+}
+
 window.auth = {
   username: null,
   googleUID: null,
@@ -45,7 +52,7 @@ window.auth = {
     let storedUsername = localStorage.getItem('chessology_username');
     if (!storedUsername) {
       // 2. Generate a random guest username if none exists
-      storedUsername = 'Guest' + Math.random().toString(36).substring(2, 8).toUpperCase();
+      storedUsername = randomGuestName();
       localStorage.setItem('chessology_username', storedUsername);
     }
     this.username = storedUsername;
@@ -83,7 +90,7 @@ window.auth = {
         if (user.isAnonymous) {
           let currentName = localStorage.getItem('chessology_username') || '';
           if (!currentName.toLowerCase().startsWith('guest')) {
-            const guestName = 'Guest' + Math.random().toString(36).substring(2, 8).toUpperCase();
+            const guestName = randomGuestName();
             this.setUsername(guestName);
           }
 
@@ -126,7 +133,7 @@ window.auth = {
         let currentName = localStorage.getItem('chessology_username') || '';
         if (!currentName.toLowerCase().startsWith('guest')) {
           console.warn("Unauthenticated user detected with custom username. Reverting to Guest.");
-          const guestName = 'Guest' + Math.random().toString(36).substring(2, 8).toUpperCase();
+          const guestName = randomGuestName();
           this.setUsername(guestName);
         }
 
@@ -176,7 +183,7 @@ window.auth = {
     await auth.signOut();
     await this.ensureAnonymousAuth();
     // Revert to a guest username
-    const guestName = 'Guest' + Math.random().toString(36).substring(2, 8).toUpperCase();
+    const guestName = randomGuestName();
     this.setUsername(guestName);
     if (window.ui && typeof window.ui.syncAuthUI === 'function') {
       window.ui.syncAuthUI();

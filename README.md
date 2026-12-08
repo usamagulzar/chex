@@ -36,6 +36,9 @@
 - [Project Structure](#-project-structure)
 - [Getting Started](#-getting-started)
 - [Configuration](#-configuration)
+- [Tests](#-tests)
+- [Firebase Security Rules](#-firebase-security-rules)
+- [Known Limits](#️-known-limits)
 - [Roadmap](#-roadmap)
 - [Contributing](#-contributing)
 - [Acknowledgments](#-acknowledgments)
@@ -225,12 +228,16 @@ chex/
 │   ├── timer.js                # Game clocks / time controls
 │   ├── ui.js                    # DOM/UI glue and interaction handling
 │   └── variants.js              # All six game variants (see above)
+├── database.rules.json         # Realtime Database security rules
+├── firebase.json               # Firebase CLI config (rules, emulators)
+├── firestore.rules             # Firestore security rules
 ├── index.html                  # Application entry point
 ├── manifest.json                # PWA manifest
 ├── offline.html                 # Offline fallback page
 ├── preview.png                  # Social/README preview image
 ├── server.py                    # Minimal local static file server
-└── sw.js                        # Service Worker (offline caching)
+├── sw.js                        # Service Worker (offline caching)
+└── tests/                       # Engine tests + security rules tests
 ```
 
 ## 🚀 Getting Started
@@ -272,6 +279,37 @@ Chex is designed to be forked and self‑hosted with your own backend:
 2. Replace the `firebaseConfig` object at the top of `js/auth.js` with your own project credentials.
 3. Update `manifest.json` (`start_url`, `scope`, `id`) and the canonical URLs in `index.html`'s meta tags if you are hosting under a different path than `/chex/`.
 4. Bump `CACHE_VERSION` in `sw.js` on every deploy that changes cached files, so returning users pick up the update.
+
+## 🧪 Tests
+
+Engine tests (move generation, PGN import, Fog of War, timeout rules, FEN checks). Needs only Node.js:
+
+```bash
+node tests/run-tests.js
+```
+
+Security rules tests (Firestore and Realtime Database, run in the local Firebase emulator; needs Java):
+
+```bash
+cd tests/rules
+npm install
+npm test
+```
+
+## 🔐 Firebase Security Rules
+
+The Firestore and Realtime Database rules live in `firestore.rules` and `database.rules.json`. Deploy them whenever they change (the challenge flow depends on them):
+
+```bash
+npx firebase-tools login
+npx firebase-tools deploy --only firestore:rules,database --project <your-project-id>
+```
+
+## ⚠️ Known Limits
+
+- Games are validated only in the players' browsers. Clocks, dice rolls and moves are written by the clients, so a determined player can cheat, and Fog of War hides pieces only on screen. Fixing that needs a Cloud Function that owns the board and validates each move (Firebase Blaze plan).
+- Challenges are readable by any signed-in user, because the client finds incoming challenges with a query on the target name.
+- Stockfish.js is GPLv3. If you publish this app, include its licence and an offer of source.
 
 ## 🗺 Roadmap
 

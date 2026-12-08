@@ -1,0 +1,132 @@
+// Engine tests. Run from the project folder:  node tests/run-tests.js
+// No packages needed. Loads js/engine.js and js/variants.js in a sandbox with a fake `window`.
+const vm = require('vm');
+const fs = require('fs');
+const path = require('path');
+
+const root = path.join(__dirname, '..');
+let failures = 0, passes = 0;
+
+function sandbox() {
+  const ctx = { console: { log() {}, warn() {}, error() {} }, alert: () => {}, document: { getElementById: () => null } };
+  ctx.window = ctx;
+  vm.createContext(ctx);
+  for (const f of ['js/engine.js', 'js/variants.js']) {
+    vm.runInContext(fs.readFileSync(path.join(root, f), 'utf8'), ctx, { filename: f });
+  }
+  return ctx;
+}
+const run = (ctx, code) => vm.runInContext(code, ctx);
+
+function check(name, actual, expected) {
+  const ok = JSON.stringify(actual) === JSON.stringify(expected);
+  if (ok) { passes++; console.log(`  ok   ${name}`); }
+  else { failures++; console.log(`  FAIL ${name}\n       expected ${JSON.stringify(expected)}\n       got      ${JSON.stringify(actual)}`); }
+}
+
+// --- Perft: counts every legal move sequence to a depth and compares with known values ---
+const PERFT = `
+function perft(b, col, ep, cas, d) {
+  const ms = allLegalMoves(col, b, ep, cas, true);
+  let n = 0;
+  for (const m of ms) {
+    const p = b[m.from.r][m.from.c];
+    const promoting = p.type === 'P' && (m.to.r === 0 || m.to.r === 7);
+    for (const promo of promoting ? ['Q', 'R', 'B', 'N'] : [null]) {
+      if (d === 1) { n++; continue; }
+      const nb = applyMv(b, m.from, m.to, m.flags, promo);
+      const nc = { ...cas };
+      if (p.type === 'K') { if (col === 'w') { nc.wK = nc.wQ = false; } else { nc.bK = nc.bQ = false; } }
+      for (const s of [m.from, m.to]) {
+        if (s.r === 7 && s.c === 7) nc.wK = false; if (s.r === 7 && s.c === 0) nc.wQ = false;
+        if (s.r === 0 && s.c === 7) nc.bK = false; if (s.r === 0 && s.c === 0) nc.bQ = false;
+      }
+      const nep = m.flags.dp ? { r: (m.from.r + m.to.r) / 2, c: m.from.c } : null;
+      n += perft(nb, col === 'w' ? 'b' : 'w', nep, nc, d - 1);
+    }
+  }
+  return n;
+}`;
+console.log('Perft (move generation)');
+for (const [name, fen, depth, expected] of [
+  ['start position d3', 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1', 3, 8902],
+  ['kiwipete d2 (castling, pins)', 'r3k2r/p1ppqpb1/bn2pnp1/3PN3/1p2P3/2N2Q1p/PPPBBPPP/R3K2R w KQkq - 0 1', 2, 2039],
+  ['position 3 d4 (en passant, checks)', '8/2p5/3p4/KP5r/1R3p1k/8/4P1P1/8 w - - 0 1', 4, 43238],
+  ['position 4 d3 (promotions)', 'r3k2r/Pppp1ppp/1b3nbN/nP6/BBP1P3/q4N2/Pp1P2PP/R2Q1RK1 w kq - 0 1', 3, 9467],
+]) {
+  const ctx = sandbox();
+  run(ctx, PERFT);
+  run(ctx, `importFen(${JSON.stringify(fen)}, true)`);
+  check(name, run(ctx, `perft(realBoard, turn, enPassantSquare, castling, ${depth})`), expected);
+}
+
+// --- PGN import ---
+console.log('PGN import');
+const sans = (ctx) => run(ctx, 'realMoveHistory.map(m => m.san)');
+{
+  const ctx = sandbox();
+  run(ctx, `importPgn('[FEN "8/4P3/8/8/8/8/k7/4K3 w - - 0 1"]\\n1. e8=Q Kb2 2. Qe2+ *')`);
+  check('promotion is imported', sans(ctx), ['e8=Q', 'Kb2', 'Qe2+']);
+}
+{
+  const ctx = sandbox();
+  run(ctx, `importPgn('1. e4! e5?! 2. Nf3 $1 Nc6 3. Bb5 {Ruy Lopez} a6 *')`);
+  check('annotations, NAGs and comments are ignored', sans(ctx), ['e4', 'e5', 'Nf3', 'Nc6', 'Bb5', 'a6']);
+}
+{
+  const ctx = sandbox();
+  run(ctx, `importPgn('1. e4 e5 (1... c5 2. Nc3 (2. Nf3 d6)) 2. Nf3 Nc6 *')`);
+  check('variations are skipped, main line kept', sans(ctx), ['e4', 'e5', 'Nf3', 'Nc6']);
+}
+{
+  const ctx = sandbox();
+  run(ctx, `importPgn('1. e4 e5 2. Nf3 Nc6 3. Bc4 Bc5 4. 0-0 Nf6 *')`);
+  check('castling written with zeros', sans(ctx)[6], 'O-O');
+}
+{
+  const ctx = sandbox();
+  run(ctx, `importPgn('1. e4 e5 2. Nf3 Nc6 *')`);
+  run(ctx, `importPgn('1. e4 e5 2. Ke3 *')`);
+  check('an illegal move is refused and the previous game is kept', sans(ctx), ['e4', 'e5', 'Nf3', 'Nc6']);
+}
+{
+  const ctx = sandbox();
+  run(ctx, `variants.identityTheftEnabled = true; variants.identityTheftMode = 'append'; window.app = { gameState: 'playing' };`);
+  run(ctx, `importPgn('[Variant "Identity Theft (append)"]\\n1. e4 d5 2. exd5 {Powers: Q,N} *')`);
+  check('Identity Theft trimmed powers survive a replay', run(ctx, 'realBoard[3][3].types'), ['Q', 'N']);
+}
+
+// --- Fog of War: game logic must use the full board ---
+console.log('Fog of War');
+{
+  const ctx = sandbox();
+  run(ctx, `initBoard(INIT_FEN); window.app = { gameState: 'playing' }; window.multi = { active: true, myColor: 'w' }; variants.fogOfWarEnabled = true;`);
+  run(ctx, `board = applyMv(board, { r: 6, c: 4 }, { r: 4, c: 4 }, { dp: true })`);
+  check('hidden pieces stay on the board after a move', run(ctx, `realBoard.flat().filter(p => p && p.color === 'b').length`), 16);
+  check('opponent still has 20 moves (no false stalemate)', run(ctx, `allLegalMoves('b', board, null, castling, true).length`), 20);
+}
+
+// --- Flag fall with insufficient material ---
+console.log('Timeout rules');
+{
+  const ctx = sandbox();
+  const can = (fen, color) => { run(ctx, `importFen(${JSON.stringify(fen)}, true)`); return run(ctx, `canStillMate('${color}', realBoard)`); };
+  check('lone king cannot mate', can('8/8/8/4k3/8/8/8/4K2R w - - 0 1', 'b'), false);
+  check('K+N vs lone K cannot mate', can('8/8/8/4k3/8/8/8/4KN2 w - - 0 1', 'w'), false);
+  check('K+N vs K+P can mate (helpmate)', can('8/8/8/4k3/4p3/8/8/4KN2 w - - 0 1', 'w'), true);
+  check('K+R can mate', can('8/8/8/4k3/8/8/8/4K2R w - - 0 1', 'w'), true);
+}
+
+// --- FEN validation ---
+console.log('FEN validation');
+{
+  const ctx = sandbox();
+  check('normal FEN accepted', run(ctx, `isValidFen(INIT_FEN, true)`), true);
+  check('pawn on last rank rejected (strict)', run(ctx, `isValidFen('P3k3/8/8/8/8/8/8/4K3 w - - 0 1', true)`), false);
+  check('side not to move in check rejected (strict)', run(ctx, `isValidFen('4k3/8/8/8/8/8/8/4K2R w - - 0 1', true) && isValidFen('4k3/4R3/8/8/8/8/8/4K3 w - - 0 1', true)`), false);
+  check('initBoard ignores the fields after the placement', run(ctx, `initBoard(INIT_FEN); realBoard.flat().length`), 64);
+  check('two white kings rejected', run(ctx, `isValidFen('4k3/8/8/8/8/8/8/3KK3 w - - 0 1')`), false);
+}
+
+console.log(`\n${passes} passed, ${failures} failed`);
+process.exit(failures ? 1 : 0);
