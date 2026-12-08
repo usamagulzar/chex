@@ -19,17 +19,17 @@
 <meta name="description" content="A Modern Chess Experience. Play offline, challenge friends, explore different variants, and analyze your games.">
 
 <meta property="og:type" content="website">
-<meta property="og:url" content="https://usamagulzar.github.io/chex/">
+<meta property="og:url" content="https://chex.usamagulzar.com/">
 <meta property="og:title" content="Chex - Beyond 64 Squares">
 <meta property="og:description" content="A Modern Chess Experience. Play offline, challenge friends, explore different variants, and analyze your games.">
-<meta property="og:image" content="https://usamagulzar.github.io/chex/preview.png">
+<meta property="og:image" content="https://chex.usamagulzar.com/preview.png">
 
 
 <meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:url" content="https://usamagulzar.github.io/chex/">
+<meta name="twitter:url" content="https://chex.usamagulzar.com/">
 <meta name="twitter:title" content="Chex - Beyond 64 Squares">
 <meta name="twitter:description" content="A Modern Chess Experience. Play offline, challenge friends, explore different variants, and analyze your games.">
-<meta name="twitter:image" content="https://usamagulzar.github.io/chex/preview.png">
+<meta name="twitter:image" content="https://chex.usamagulzar.com/preview.png">
 
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>♟</text></svg>">
 
@@ -630,6 +630,32 @@ if (window.visualViewport) {
     const installBtn = document.getElementById('installAppBtn');
     if (installBtn) installBtn.style.display = 'none';
   };
+</script>
+<script>
+  // Nothing on the page is selectable, long-pressable or draggable,
+  // except fields you type into. (The board uses pointer events, not
+  // native drag-and-drop, so piece dragging is unaffected.)
+  (function () {
+    const isField = (t) => !!(t && t.closest && t.closest('input, textarea, select, [contenteditable]:not([contenteditable="false"])'));
+    const targetEl = (e) => (e.target && e.target.nodeType === 1) ? e.target : e.target && e.target.parentElement;
+    document.addEventListener('selectstart', (e) => { if (!isField(targetEl(e))) e.preventDefault(); });
+    document.addEventListener('dragstart', (e) => { if (!isField(targetEl(e))) e.preventDefault(); });
+    document.addEventListener('contextmenu', (e) => { if (!isField(targetEl(e))) e.preventDefault(); });
+    document.addEventListener('keydown', (e) => {
+      if ((e.ctrlKey || e.metaKey) && (e.key === 'a' || e.key === 'A') && !isField(document.activeElement)) {
+        e.preventDefault();
+        const sel = window.getSelection && window.getSelection();
+        if (sel) sel.removeAllRanges();
+      }
+    });
+    const noDrag = (root) => root.querySelectorAll && root.querySelectorAll('img').forEach((img) => img.setAttribute('draggable', 'false'));
+    noDrag(document);
+    new MutationObserver((muts) => muts.forEach((m) => m.addedNodes.forEach((n) => {
+      if (n.nodeType !== 1) return;
+      if (n.tagName === 'IMG') n.setAttribute('draggable', 'false');
+      noDrag(n);
+    }))).observe(document.documentElement, { childList: true, subtree: true });
+  })();
 </script>
 </body>
 </html>

@@ -128,5 +128,18 @@ console.log('FEN validation');
   check('two white kings rejected', run(ctx, `isValidFen('4k3/8/8/8/8/8/8/3KK3 w - - 0 1')`), false);
 }
 
+// --- Online sync: move counting used to spot a newer game ---
+console.log('Online sync move count');
+{
+  const src = fs.readFileSync(path.join(__dirname, '..', 'js', 'multiplayer.js'), 'utf8');
+  const fn = src.match(/function countPgnMoves[\s\S]*?\n}\r?\n/)[0];
+  const countPgnMoves = new Function(fn + 'return countPgnMoves;')();
+  check('empty PGN has no moves', countPgnMoves(''), 0);
+  check('headers only (draft sync) has no moves', countPgnMoves('[Event "Online Game"]\n[FEN "8/8/8/8/8/8/8/8 w - - 0 1"]\n'), 0);
+  check('white move counted', countPgnMoves('[Event "x"]\n\n1. e4 *'), 1);
+  check("black's reply counted", countPgnMoves('[Event "x"]\n\n1. e4 e5'), 2);
+  check('compact numbers and comments', countPgnMoves('1.e4 {d:P,N} e5 2.Nf3 1-0'), 3);
+}
+
 console.log(`\n${passes} passed, ${failures} failed`);
 process.exit(failures ? 1 : 0);

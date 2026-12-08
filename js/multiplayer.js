@@ -1,3 +1,13 @@
+// Number of moves in a PGN (headers, comments, move numbers and the result don't count)
+function countPgnMoves(pgn) {
+  if (!pgn) return 0;
+  const body = String(pgn).replace(/\[[^\]]*\]/g, ' ').replace(/\{[^}]*\}/g, ' ').replace(/\([^)]*\)/g, ' ');
+  return body.split(/\s+/)
+    .map(t => t.replace(/^\d+\.+/, ''))
+    .filter(t => t && !/^(\*|1-0|0-1|1\/2-1\/2)$/.test(t)).length;
+}
+if (typeof module !== 'undefined') module.exports = { countPgnMoves };
+
 // --- CHESSOLOGY FIREBASE MULTIPLAYER -------------------------------------------
 
 window.multi = {
@@ -26,7 +36,7 @@ window.multi = {
   initPeer() {
     this.peerId = (window.auth && window.auth.username) 
       ? window.auth.username.toLowerCase() 
-      : ('guest' + Math.floor(Math.random() * 10000));
+      : ('guest' + Math.floor(Math.random() * 10000)); // placeholder until auth.init() sets the real name
       
     if (window.ui && typeof window.ui.syncAuthUI === 'function') {
       window.ui.syncAuthUI();
@@ -234,7 +244,10 @@ window.multi = {
           initialPayload.time_w = data.clockConfig.wTime * 1000;
           initialPayload.time_b = data.clockConfig.bTime * 1000;
         }
-        rtdb.ref('games/' + this.gameId).set(initialPayload);
+        // Listen only once the game exists on the server: a listener that reaches
+        // Firebase first is refused by the read rules and silently goes dead.
+        const gameCreated = rtdb.ref('games/' + this.gameId).set(initialPayload)
+          .catch(err => console.warn('[chex sync] creating the game failed', err));
 
         // Save game references in player lists
         rtdb.ref(`user_games/${this.peerId}/${this.gameId}`).set(timestamp);
@@ -247,7 +260,8 @@ window.multi = {
             clockConfig: data.clockConfig
           });
         }
-        this.setupGameListeners();
+        const gameId = this.gameId;
+        gameCreated.then(() => { if (this.gameId === gameId && this.active) this.setupGameListeners(); });
       } else if (data.status === 'declined') {
         if (this.challengeTimeout) clearTimeout(this.challengeTimeout);
         this.unsubActiveChallenge();
@@ -291,40 +305,51 @@ window.multi = {
         joinerUid: joinerUid
       });
 
-      // Wait for host to create the game node in RTDB to know our color
+      // Wait for the host to create the game in the Realtime Database (it holds our colour).
+      // The joiner can only read games/<id> once it exists with our uid in it: a listener
+      // attached before that is refused by the security rules and silently cancelled,
+      // which used to leave the joiner waiting until the timeout. So ask again until the
+      // game is there (a refused read just means "not created yet").
       const gameRef = rtdb.ref('games/' + challengeId);
-      const joinTimeout = setTimeout(() => {
-        gameRef.off('value', listener);
-        if (!this.active) {
-          this.gameId = null;
-          alert('The other player did not start the game. Please try again.');
+      const deadline = Date.now() + 20000;
+      let started = false;
+      const startGame = (data) => {
+        if (started || this.gameId !== challengeId) return;
+        started = true;
+        challengeRef.delete().catch(()=>{}); // Clean up the challenge doc
+        this.active = true;
+        this.opponentId = data.host;
+        this.hostId = data.host;
+        this.hostUid = data.hostUid || null;
+        this.lastMatchVariants = data.variants;
+        this.lastClockConfig = data.clockConfig;
+        this.myColor = data.hostColor === 'w' ? 'b' : 'w';
+
+        if (window.app && window.app.onChallengeAccepted) {
+           window.app.onChallengeAccepted({
+              yourColor: this.myColor,
+              variants: data.variants,
+              clockConfig: data.clockConfig
+           });
         }
-      }, 20000);
-      const listener = gameRef.on('value', (snapshot) => {
-        if (snapshot.exists()) {
-          clearTimeout(joinTimeout);
-          gameRef.off('value', listener);
-          challengeRef.delete().catch(()=>{}); // Clean up the challenge doc
-          
-          const data = snapshot.val();
-          this.active = true;
-          this.opponentId = data.host;
-          this.hostId = data.host;
-          this.hostUid = data.hostUid || null;
-          this.lastMatchVariants = data.variants;
-          this.lastClockConfig = data.clockConfig;
-          this.myColor = data.hostColor === 'w' ? 'b' : 'w';
-          
-          if (window.app && window.app.onChallengeAccepted) {
-             window.app.onChallengeAccepted({
-                yourColor: this.myColor,
-                variants: data.variants,
-                clockConfig: data.clockConfig
-             });
-          }
-          this.setupGameListeners();
-        }
-      });
+        this.setupGameListeners();
+      };
+      const tryJoin = () => {
+        if (started || this.gameId !== challengeId) return;
+        gameRef.once('value')
+          .then(snapshot => snapshot.exists() ? startGame(snapshot.val()) : null)
+          .catch(() => {}) // permission denied until the host has created the game
+          .then(() => {
+            if (started || this.gameId !== challengeId) return;
+            if (Date.now() < deadline) {
+              setTimeout(tryJoin, 500);
+            } else if (!this.active) {
+              this.gameId = null;
+              alert('The other player did not start the game. Please try again.');
+            }
+          });
+      };
+      tryJoin();
       return true;
     } catch (err) {
       console.error('Failed to accept challenge:', err);
@@ -345,6 +370,13 @@ window.multi = {
   setupGameListeners() {
     this.connectTime = Date.now();
     this.lastProcessedMoveTime = null;
+    // Never stack two listeners (e.g. after a resume): drop the old one first
+    if (this.unsubGame && this._listenedGameId) {
+      rtdb.ref('games/' + this._listenedGameId).off('value', this.unsubGame);
+    }
+    this.removeResyncTriggers();
+    this._listenedGameId = this.gameId;
+    this._retryPgn = null;
     const gameRef = rtdb.ref('games/' + this.gameId);
     
     // Set up presence
@@ -411,10 +443,27 @@ window.multi = {
       // (checkmate) could be clobbered by, or race against, the separate
       // `result` field write.
       if (data.pgn !== undefined && data.pgn !== this.lastProcessedPgn) {
+        const prevPgn = this.lastProcessedPgn;
+        const localMoves = countPgnMoves(prevPgn), remoteMoves = countPgnMoves(data.pgn);
         this.lastProcessedPgn = data.pgn;
+        console.debug(`[chex sync] game ${this.gameId}: update received (local ${localMoves} moves, remote ${remoteMoves})`);
         if (window.app && window.app.onRemoteMove) {
-          window.app.onRemoteMove(data.pgn);
+          let ok = true, err = null;
+          try { ok = window.app.onRemoteMove(data.pgn) !== false; } catch (e) { ok = false; err = e; }
+          if (ok) {
+            console.debug(`[chex sync] game ${this.gameId}: applied (now ${remoteMoves} moves)`);
+          } else {
+            console.warn(`[chex sync] game ${this.gameId}: remote move REJECTED (local ${localMoves} moves, remote ${remoteMoves})`, err || 'importPgn failed');
+            // Try once more with a fresh read of the game
+            if (this._retryPgn !== data.pgn) {
+              this._retryPgn = data.pgn;
+              this.lastProcessedPgn = prevPgn;
+              setTimeout(() => this.resyncGame('retry'), 1000);
+            }
+          }
         }
+      } else if (data.pgn !== undefined) {
+        console.debug(`[chex sync] game ${this.gameId}: update ignored, moves unchanged (${countPgnMoves(data.pgn)})`);
       }
 
 		// 1. Pick up a game-ending result written by the other client for
@@ -512,7 +561,59 @@ if (data.currentDice !== undefined && window.variants && window.variants.diceChe
       }
     };
     
-    gameRef.on('value', this.unsubGame);
+    // If Firebase cancels the listener (e.g. permission refused during a reconnect),
+    // say so and attach it again instead of going quiet.
+    const id = this.gameId, handler = this.unsubGame;
+    const onCancel = err => {
+      console.warn(`[chex sync] game ${id}: live listener cancelled, re-attaching`, err);
+      setTimeout(() => {
+        if (this.active && this.gameId === id && this.unsubGame === handler) {
+          gameRef.on('value', handler, onCancel);
+          this.resyncGame('listener re-attached');
+        }
+      }, 1000);
+    };
+    gameRef.on('value', handler, onCancel);
+    console.debug(`[chex sync] game ${id}: live listener attached (${this.isHost ? 'host' : 'joiner'}, ${this.myColor})`);
+    this.addResyncTriggers();
+  },
+
+  // Safety net for a missed update: re-read the game and apply it if it has more moves
+  // than we have. Runs when the tab is shown again, the network or the Firebase
+  // connection comes back, and every 5 s while we wait for the opponent's move.
+  resyncGame(reason) {
+    if (!this.active || !this.gameId || over || !this.unsubGame) return;
+    const id = this.gameId;
+    rtdb.ref('games/' + id).once('value').then(snap => {
+      if (!snap.exists() || id !== this.gameId || !this.active) return;
+      const remote = snap.val().pgn || '';
+      const rc = countPgnMoves(remote), lc = countPgnMoves(this.lastProcessedPgn);
+      if (remote === this.lastProcessedPgn || rc <= lc) return;
+      console.debug(`[chex sync] game ${id}: resync (${reason}) found a newer game (local ${lc} moves, remote ${rc})`);
+      this.unsubGame(snap);
+    }).catch(e => console.warn(`[chex sync] game ${id}: resync (${reason}) failed`, e));
+  },
+
+  addResyncTriggers() {
+    this._onVisible = () => { if (document.visibilityState === 'visible') this.resyncGame('tab visible'); };
+    this._onOnline = () => this.resyncGame('back online');
+    this._onConnected = snap => { if (snap.val() === true) this.resyncGame('reconnected'); };
+    document.addEventListener('visibilitychange', this._onVisible);
+    window.addEventListener('online', this._onOnline);
+    rtdb.ref('.info/connected').on('value', this._onConnected);
+    this._resyncTimer = setInterval(() => {
+      if (!this.active || over) { this.removeResyncTriggers(); return; }
+      if (turn !== this.myColor) this.resyncGame('poll');
+    }, 5000);
+  },
+
+  removeResyncTriggers() {
+    if (this._resyncTimer) clearInterval(this._resyncTimer);
+    this._resyncTimer = null;
+    if (this._onVisible) document.removeEventListener('visibilitychange', this._onVisible);
+    if (this._onOnline) window.removeEventListener('online', this._onOnline);
+    if (this._onConnected) rtdb.ref('.info/connected').off('value', this._onConnected);
+    this._onVisible = this._onOnline = this._onConnected = null;
   },
 
   sendMove(newPgn) {
@@ -566,6 +667,7 @@ if (data.currentDice !== undefined && window.variants && window.variants.diceChe
 // (draw/resign/abort/timeout), so a stale presence listener from a
 // finished game can never fire against a later rematch.
 detachListeners() {
+  this.removeResyncTriggers();
   if (this.disconnectInterval) clearInterval(this.disconnectInterval);
   this.disconnectInterval = null;
   this.disconnectTimeRemaining = null;
