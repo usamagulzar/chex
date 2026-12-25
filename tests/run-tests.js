@@ -208,5 +208,45 @@ console.log('Opening names');
   check('Italian Game is recognised', names[positionKey('r1bqkbnr/pppp1ppp/2n5/4p3/2B1P3/5N2/PPPP1PPP/RNBQK2R b KQkq - 3 3')], 'C50 Italian Game');
 }
 
+
+// --- Game review: grades, sacrifices and accuracy (js/grade.js) ---
+{
+  const ctx = sandbox();
+  vm.runInContext(fs.readFileSync(path.join(root, 'js/grade.js'), 'utf8'), ctx);
+  run(ctx, `
+    const at = s => ({ r: 8 - s[1], c: 'abcdefgh'.indexOf(s[0]) });
+    const boardOf = fen => { importFen(fen, true); return cloneBoard(realBoard); };
+    // One move, from the position before it. scores: [best move, its score, second move, its score], reply: the score after
+    function gradeOf(fen, mv, scores, reply, extra = {}) {
+      const before = boardOf(fen), side = turn, from = at(mv.slice(0, 2)), to = at(mv.slice(2, 4));
+      const took = before[to.r][to.c] ? before[to.r][to.c].type : null;
+      const after = applyMv(before, from, to, {}, null);
+      const pos = { board: before, turn: side, check: false, legal: 20, lines: [{ uci: scores[0], score: scores[1] }, { uci: scores[2], score: scores[3] }] };
+      return gradeMoves([pos, { board: after, turn: otherSide(side), lines: [{ uci: 'a1a1', score: reply }] }], [{ from, to, took, promo: null, uci: mv, ...extra }])[0].grade;
+    }`);
+  const Q = '4k3/pp3ppp/8/8/8/8/PP3PPP/3QK3 w - - 0 1', cp = n => `{ cp: ${n} }`;
+  const grade = (fen, mv, best, bestScore, second, secondScore, reply, extra = '') => run(ctx, `gradeOf('${fen}', '${mv}', ['${best}', ${bestScore}, '${second}', ${secondScore}], ${reply}${extra && ', ' + extra})`);
+  check('review: best move', grade(Q, 'd1d5', 'd1d5', cp(30), 'd1d4', cp(25), cp(30)), 'best');
+  check('review: excellent', grade(Q, 'd1d5', 'd1d4', cp(30), 'd1d3', cp(25), cp(15)), 'excellent');
+  check('review: good', grade(Q, 'd1d5', 'd1d4', cp(30), 'd1d3', cp(25), cp(-10)), 'good');
+  check('review: inaccuracy', grade(Q, 'd1d5', 'd1d4', cp(30), 'd1d3', cp(25), cp(-50)), 'inaccuracy');
+  check('review: mistake', grade(Q, 'd1d5', 'd1d4', cp(30), 'd1d3', cp(25), cp(-130)), 'mistake');
+  check('review: blunder', grade(Q, 'd1d5', 'd1d4', cp(30), 'd1d3', cp(25), cp(-400)), 'blunder');
+  check('review: the same pawns matter less when winning', grade(Q, 'd1d5', 'd1d4', cp(1500), 'd1d3', cp(1400), cp(1100)), 'excellent');
+  check('review: allowing a quick mate is a blunder', grade(Q, 'd1d5', 'd1d4', cp(-500), 'd1d3', cp(-510), '{ mate: -2 }'), 'blunder');
+  check('review: letting a mate go while still winning is a miss', grade(Q, 'd1d5', 'd1d4', '{ mate: 2 }', 'd1d3', cp(400), cp(300)), 'miss');
+  check('review: the only good move is great', grade(Q, 'd1d5', 'd1d5', cp(200), 'd1d4', cp(-100), cp(200)), 'great');
+  check('review: book', grade(Q, 'd1d5', 'd1d4', cp(30), 'd1d3', cp(25), cp(10), '{ book: true }'), 'book');
+  const GIFT = '4k3/ppp2ppp/8/3p4/8/8/PPP2PPP/3QK2R w - - 0 1';
+  check('review: a queen for a pawn that works is brilliant', grade('3rk3/ppp2ppp/8/3p4/8/8/PPP2PPP/3QK2R w - - 0 1', 'd1d5', 'd1d5', cp(200), 'd1d4', cp(50), cp(200)), 'brilliant');
+  check('review: no gift, not brilliant', grade(GIFT, 'd1d5', 'd1d5', cp(200), 'd1d4', cp(150), cp(200)), 'best');
+  check('review: not brilliant when winning easily anyway', grade('3rk3/ppp2ppp/8/3p4/8/8/PPP2PPP/3QK2R w - - 0 1', 'd1d5', 'd1d5', cp(1500), 'd1d4', cp(1200), cp(1500)), 'best');
+  check('review: an even queen trade is no sacrifice', grade('3qk3/ppp2ppp/8/8/8/8/PPP2PPP/3QK2R w - - 0 1', 'd1d8', 'd1d8', cp(100), 'd1d4', cp(50), cp(100)), 'best');
+  check('review: a deeper look after the move corrects the score before it', run(ctx, `(() => {
+    const ps = [{ turn: 'b', lines: [{ uci: 'f6d7', score: { cp: 233 } }, { uci: 'e6d7', score: { cp: 724 } }] }, { turn: 'w', lines: [{ uci: 'b3b8', score: { mate: 2 } }] }];
+    backUpScores(ps, [{ uci: 'f6d7' }]); return ps[0].lines.map(l => l.uci); })()`), ['e6d7', 'f6d7']);
+  check('review: accuracy of a perfect and a poor side', run(ctx, `(() => { const g = [0, 0.3, 0, 0.2, 0, 0.1].map(loss => ({ loss })); const a = gameAccuracy([.5, .5, .8, .8, 1, 1, 1], g); return [a.w, a.b > 20 && a.b < 60]; })()`), [100, true]);
+}
+
 console.log(`\n${passes} passed, ${failures} failed`);
 process.exit(failures ? 1 : 0);

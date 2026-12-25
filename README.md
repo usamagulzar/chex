@@ -63,7 +63,8 @@ There is no build step, no bundler, and no framework. The entire client ships as
 | **Online Multiplayer** | Real‑time challenge → accept → play flow. A server on Cloudflare checks every move and keeps the clocks, with resign/draw offers, disconnect handling, and reconnect grace periods |
 | **Invite Links** | Send a friend a link, or let them scan its QR code, and the game starts when they open it; no username needed |
 | **Premoves & Openings** | Queue your reply during the opponent's turn, and see the name of the opening as you play |
-| **Analysis** | Post‑game and live evaluation using an embedded Stockfish 18 (Lite) WebAssembly engine — evaluation bar, best‑move suggestions, move classification |
+| **Analysis** | Embedded Stockfish 18 (Lite) WebAssembly engine: evaluation bar and best-move arrow |
+| **Game review** | Every move graded from Brilliant to Blunder, accuracy, a graph, key moves and Retry, all in the browser (`js/review.js` runs the engine, `js/grade.js` holds the rules) |
 | **Game History** | Full move list, PGN generation with variant tagging, and a review mode to step back through any completed or in‑progress game |
 | **Clocks & Timers** | Configurable time controls with per‑player clocks |
 | **Sound & Visuals** | Move/capture/check audio cues, custom SVG piece sets, animated arrows, and a fully responsive board that scales to any viewport |

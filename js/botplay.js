@@ -25,6 +25,7 @@ Object.defineProperties(window.app, Object.getOwnPropertyDescriptors({
   },
 
   clearBot() {
+    this.pastNames = null;
     if (this.bot) window.botEngine.cancel();
     clearTimeout(this._botTimer);
     this._botSeq = (this._botSeq || 0) + 1;

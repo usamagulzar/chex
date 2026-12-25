@@ -92,68 +92,19 @@ window.analysis = {
         // FIX: Extract turn information directly from the FEN string being evaluated 
         // to prevent UI-mismatch bugs when the global 'turn' state shifts rapidly.
         const fenTurn = this.currentFen ? this.currentFen.split(' ')[1] : (typeof turn !== 'undefined' ? turn : 'w');
-        const isWhiteTurn = (fenTurn === 'w');
-        let text = '';
-        let fillPct = 50;
-
-        if (mateMatch) {
-          const mateMoves = parseInt(mateMatch[1], 10);
-          const absoluteMate = isWhiteTurn ? mateMoves : -mateMoves;
-          if (mateMoves === 0) {
-            // Already checkmate: the side to move has lost
-            text = '#';
-            fillPct = isWhiteTurn ? 0 : 100;
-          } else {
-            text = 'M' + Math.abs(absoluteMate);
-            fillPct = absoluteMate > 0 ? 100 : 0;
-          }
-        } else if (cpMatch) {
-          const cp = parseInt(cpMatch[1], 10);
-          // UCI score is relative to side to move - convert to absolute (+ is White, - is Black)
-          const absoluteCp = isWhiteTurn ? cp : -cp;
-          const evalScore = absoluteCp / 100;
-          text = (evalScore > 0 ? '+' : '') + evalScore.toFixed(1);
-          // Standard chess eval bar curve: 50 + 50 * (2/pi) * atan(eval/4)
-          fillPct = 50 + 50 * (2 / Math.PI) * Math.atan(evalScore / 4);
-        }
-
-        const evalBar = document.getElementById('evalBar');
-const evalFill = document.getElementById('evalFill');
-const evalText = document.getElementById('evalText');
-if (evalBar && evalFill && evalText && window.app && window.app.isEvalVisibleCached) {
-  evalFill.style.height = `${fillPct}%`;
-  evalText.textContent = text;
-            
-            const isFlipped = evalBar.classList.contains('flipped');
-            evalText.style.top = '';
-            evalText.style.bottom = '';
-            evalText.style.transform = '';
-            
-            if (fillPct > 50) {
-              if (isFlipped) {
-                evalText.style.top = '12px';
-              } else {
-                evalText.style.bottom = '12px';
-              }
-              evalText.style.color = '#1a1a1a';
-            } else {
-              if (isFlipped) {
-                evalText.style.bottom = '12px';
-              } else {
-                evalText.style.top = '12px';
-              }
-              evalText.style.color = '#e0e0e0';
-            }
-          }
-        }
+        // UCI score is relative to side to move - convert to absolute (+ is White, - is Black)
+        const sign = fenTurn === 'w' ? 1 : -1;
+        const n = parseInt((mateMatch || cpMatch)[1], 10);
+        // mate 0: already checkmate, the side to move has lost
+        this.showScore(mateMatch ? (n === 0 ? { won: fenTurn === 'w' ? 'b' : 'w' } : { mate: n * sign }) : { cp: n * sign });
       }
-
       // Skip pv lines from a search we already asked to stop (they belong to the previous position)
       if (line.includes(' pv ') && this.pendingFen === null) {
         const pvMatch = line.match(/pv\s+([a-h][1-8][a-h][1-8])/);
         if (pvMatch && pvMatch[1]) {
           this.updateBestMove(pvMatch[1]);
         }
+      }
     } else if (line.startsWith('bestmove ')) {
       const match = line.match(/bestmove\s+([a-h][1-8][a-h][1-8])/);
 
@@ -173,6 +124,36 @@ if (evalBar && evalFill && evalText && window.app && window.app.isEvalVisibleCac
         this.worker.postMessage(`go depth ${this.MAX_DEPTH}`);
       }
     }
+  },
+
+  // The evaluation bar. score, from White's side: { cp }, { mate }, { won: 'w' | 'b' } or { draw }
+  showScore(score) {
+    const evalBar = document.getElementById('evalBar');
+    const evalFill = document.getElementById('evalFill');
+    const evalText = document.getElementById('evalText');
+    if (!evalBar || !evalFill || !evalText || !window.app || !window.app.isEvalVisibleCached) return;
+    let text = '½', fillPct = 50;
+    if (score.won) {
+      text = '#';
+      fillPct = score.won === 'w' ? 100 : 0;
+    } else if (score.mate) {
+      text = 'M' + Math.abs(score.mate);
+      fillPct = score.mate > 0 ? 100 : 0;
+    } else if (!score.draw) {
+      const evalScore = score.cp / 100;
+      text = (evalScore > 0 ? '+' : '') + evalScore.toFixed(1);
+      // Standard chess eval bar curve: 50 + 50 * (2/pi) * atan(eval/4)
+      fillPct = 50 + 50 * (2 / Math.PI) * Math.atan(evalScore / 4);
+    }
+    evalFill.style.height = `${fillPct}%`;
+    evalText.textContent = text;
+    evalText.style.top = '';
+    evalText.style.bottom = '';
+    evalText.style.transform = '';
+    // The label stands at the winning side's end
+    const atBottom = (fillPct > 50) !== evalBar.classList.contains('flipped');
+    evalText.style[atBottom ? 'bottom' : 'top'] = '12px';
+    evalText.style.color = fillPct > 50 ? '#1a1a1a' : '#e0e0e0';
   },
 
   updateBestMove(moveStr) {

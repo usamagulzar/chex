@@ -42,6 +42,13 @@ window.app = {
 
 
 
+  // "Review game" on the result banner
+  reviewFinished() {
+    this.hideResultBanner();
+    if (window.review.available()) window.review.start();
+    else if (moveHistory.length >= 2 && over) alert("No grades for this variant: Stockfish doesn't know its pieces.");
+  },
+
   isEvalVisible() {
     const showEval = document.getElementById('showEvalBarToggle')?.checked !== false;
     const isIdentityTheft = window.variants && window.variants.isIdentityTheftActive;
@@ -151,7 +158,9 @@ window.app = {
       boardCol.classList.toggle('flipped', isPerspectiveFlipped);
     }
     
-      const isEvalVisible = this.isEvalVisible();
+      // In a review the bar shows the reviewed score, and the live engine rests
+      const reviewed = window.review ? window.review.scoreHere() : undefined;
+      const isEvalVisible = reviewed === undefined ? this.isEvalVisible() : !!reviewed && document.getElementById('showEvalBarToggle')?.checked !== false;
 	  const isBestMoveVisible = this.isBestMoveVisible();
 	  const isIdentityTheft = window.variants && window.variants.isIdentityTheftActive;   // add this line
 
@@ -181,7 +190,13 @@ if (isEvalVisible) {
   if (evalBar) evalBar.style.display = 'none';
 }
 
-if ((isEvalVisible || isBestMoveVisible) && window.analysis && !window.variants.isDraftActive) {
+if (reviewed !== undefined) {
+  window.analysis.stop();
+  if (isEvalVisible) {
+    evalBar.style.display = 'flex';
+    window.analysis.showScore(reviewed);
+  }
+} else if ((isEvalVisible || isBestMoveVisible) && window.analysis && !window.variants.isDraftActive) {
   window.analysis.analyze(boardToFen(board, turn, castling, enPassantSquare));
 } else if (window.analysis) {
   window.analysis.stop();
@@ -241,6 +256,8 @@ if ((isEvalVisible || isBestMoveVisible) && window.analysis && !window.variants.
 
     // "From this position" only makes sense once the board differs from the start
     if (this.gameState === 'setup' && window.ui) window.ui.syncStartFromPosBtn();
+
+    window.review?.render();
   },
 
   renderBoard() {
@@ -670,7 +687,10 @@ if ((isEvalVisible || isBestMoveVisible) && window.analysis && !window.variants.
     } else {
       const activeEl = body.querySelector('.mcell.cur');
       if (activeEl) {
-        activeEl.scrollIntoView({ block: 'nearest' });
+        // Not scrollIntoView: on phones that moves the whole page. 30 px clear of the faded edge.
+        const list = body.getBoundingClientRect(), cell = activeEl.getBoundingClientRect(), gap = 30;
+        if (cell.top < list.top + gap) body.scrollTop -= list.top + gap - cell.top;
+        else if (cell.bottom > list.bottom - gap) body.scrollTop += cell.bottom - list.bottom + gap;
       }
     }
 
@@ -924,8 +944,8 @@ if ((isEvalVisible || isBestMoveVisible) && window.analysis && !window.variants.
       nameW.textContent = this.bot.myColor === 'w' ? 'You' : botName;
       nameB.textContent = this.bot.myColor === 'b' ? 'You' : botName;
     } else {
-      nameW.textContent = 'White';
-      nameB.textContent = 'Black';
+      nameW.textContent = this.pastNames?.w || 'White';
+      nameB.textContent = this.pastNames?.b || 'Black';
     }
   },
 
@@ -1311,6 +1331,7 @@ if ((isEvalVisible || isBestMoveVisible) && window.analysis && !window.variants.
 
   // â”€â”€â”€ MOVE EXECUTION â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
   execMove(fromRow, fromCol, toRow, toCol, flags, promo = null) {
+    if (window.review.trying) { window.review.takesMove({ r: fromRow, c: fromCol }, { r: toRow, c: toCol }, flags, promo); return; }
     // Moving on answers an open undo request with "no"
     if (multi.active && this.pendingProposal === 'undo') this.closeProposal();
     if (!this.waitingForOpponent) this.clearPremove();   // keep it while the bot's move is played
@@ -1942,10 +1963,11 @@ if (window.variants && window.variants.diceChessEnabled) {
       else if (this.canPremove) this.premoveTap(r, c);
       return;
     }
-    if (window.variants.diceChessEnabled && (over || this.isReviewMode)) return;
+    const trying = window.review.trying;
+    if (window.variants.diceChessEnabled && (over || this.isReviewMode) && !trying) return;
     const isEditMode = (this.gameState !== 'playing' || over) && !multi.active && this.editorTool === 'edit';
     const isAnalysis = (this.gameState !== 'playing' || over) && !multi.active;
-    const special = isEditMode || window.variants.isDraftActive || (viewIndex !== moveHistory.length && !isAnalysis);
+    const special = isEditMode || window.variants.isDraftActive || (viewIndex !== moveHistory.length && !isAnalysis && !trying);
     if (!special && board[r][c]?.color === turn) { this.clickSq(r, c); return; }
     const sq = boardEl.querySelector(`.sq[data-r="${r}"][data-c="${c}"]`);
     const b = sq.getBoundingClientRect();
@@ -1964,7 +1986,8 @@ if (window.variants && window.variants.diceChessEnabled) {
     // Lock controls online when it is opponent's turn (only if game is active)
 	if (this.waitingForOpponent) { this.premovePointerDown(e); return; }
 	if (e.button === 2) return;
-  if (window.variants.diceChessEnabled && (over || this.isReviewMode)) return;
+  const trying = window.review.trying;   // looking for a better move in a review
+  if (window.variants.diceChessEnabled && (over || this.isReviewMode) && !trying) return;
 
     // Handle Board Editor placement click interactions
     const isEditMode = (this.gameState !== 'playing' || over) && !multi.active && this.editorTool === 'edit';
@@ -2010,11 +2033,11 @@ if (window.variants && window.variants.diceChessEnabled) {
       return;
     }
 
-    if (over && this.gameState !== 'analysis' && multi.active) return;
+    if (over && this.gameState !== 'analysis' && multi.active && !trying) return;
 
     // Snaps back to live if viewing history (unless in analysis mode)
     const isAnalysis = (this.gameState !== 'playing' || over) && !multi.active;
-    if (viewIndex !== moveHistory.length && !isAnalysis) {
+    if (viewIndex !== moveHistory.length && !isAnalysis && !trying) {
       jumpTo(moveHistory.length);
       return;
     }
@@ -2168,7 +2191,7 @@ if (window.variants && window.variants.diceChessEnabled) {
   },
 
   clickSq(r, c) {
-    if ((over && multi.active) || window.pendingPowerSelection) return;
+    if ((over && multi.active && !window.review.trying) || window.pendingPowerSelection) return;
     if (this.castleOntoRook(selectedSquare, r, c)) return;
     const piece = board[r][c];
     if (selectedSquare) {
@@ -2209,6 +2232,7 @@ if (window.variants && window.variants.diceChessEnabled) {
   },
 
   isMyTurn() {
+    if (window.review.trying) return !window.review.trying.busy && !window.review.trying.solved;
     if (this.gameState !== 'playing') return true;
     if (this.botActive) return this.bot.myColor === turn;
     return !multi.active || multi.myColor === turn;
@@ -3092,8 +3116,10 @@ if (window.variants && window.variants.diceChessEnabled) {
     if (rTitleEl) rTitleEl.textContent = g.result || 'Game Over';
     if (rSubEl) rSubEl.textContent = g.variant || 'Review Mode';
     
+    this.pastNames = { w: g.white, b: g.black };
     window.ui.showStep('stepGame');
     this.renderAll();
+    window.review.start();   // stays as it is for variants the engine doesn't know
   },
 
   rematch() {
@@ -3322,6 +3348,8 @@ function triggerImport() {
   
   viewIndex = moveHistory.length;
   liveState = null;
+  const named = tag => new RegExp(`\\[${tag}\\s+"([^"?]+)"]`).exec(val)?.[1];
+  window.app.pastNames = { w: named('White'), b: named('Black') };
   
   window.app.renderAll();
 }

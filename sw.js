@@ -2,7 +2,7 @@
 // Bump this on EVERY deploy: a player keeps the files of one version, all from the same
 // deploy, until a new version is here completely. Files are never refreshed one by one,
 // because old and new ones don't work together.
-const CACHE_VERSION = 'chex-v28';
+const CACHE_VERSION = 'chex-v29';
 const STATIC_CACHE = `${CACHE_VERSION}-static`;
 const RUNTIME_CACHE = `${CACHE_VERSION}-runtime`;
 
@@ -36,6 +36,8 @@ const PRECACHE_URLS = [
   'js/online.js',
   'js/qrcode.js',
   'js/invites.js',
+  'js/grade.js',
+  'js/review.js',
   'data/openings.json',
   'js/stockfish-18-lite-single.js',
   'js/stockfish-18-lite-single.wasm',

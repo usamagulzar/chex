@@ -329,12 +329,14 @@
           <button class="btn danger" id="resignBtn" onclick="window.app.resignGame()" style="display:none;">Resign</button>
           <button class="btn" id="drawBtn" onclick="window.app.offerDraw()" style="display:none;">Draw</button>
           <button class="btn" id="undoBtn" onclick="undoMove()" style="display:none;"><svg class="ic" aria-hidden="true"><use href="#i-undo-2"/></svg>Undo</button>
-          <button class="btn primary" id="rematchBtnStatus" onclick="window.app.rematch()" style="display:none;"><svg class="ic" aria-hidden="true"><use href="#i-repeat-2"/></svg>Rematch</button>
+          <button class="btn primary" id="reviewGameBtn" onclick="window.review.start()" style="display:none;"><svg class="ic" aria-hidden="true"><use href="#i-star"/></svg>Review</button>
+          <button class="btn" id="rematchBtnStatus" onclick="window.app.rematch()" style="display:none;"><svg class="ic" aria-hidden="true"><use href="#i-repeat-2"/></svg>Rematch</button>
           <button class="btn" id="returnToMenuBtn" onclick="window.app.goToMenu()" style="display:none;"><svg class="ic" aria-hidden="true"><use href="#i-house"/></svg>Menu</button>
         </div>
       </div>
     </section>
 
+    <section class="card" id="reviewCard" aria-label="Game review" style="display:none"></section>
     <section class="card" id="draftUI" aria-label="Draft" style="display:none"></section>
     <section class="card" id="editorUI" aria-label="Board editor" style="display:none"></section>
     </div>
@@ -545,7 +547,7 @@
     <div class="result-sub" id="resultSub"></div>
     <button class="btn primary lg" id="rematchBtn" onclick="window.app.rematch()">Rematch</button>
     <div class="btn-row">
-      <button class="btn" id="reviewBtn" onclick="window.app.hideResultBanner()">Review game</button>
+      <button class="btn" id="reviewBtn" onclick="window.app.reviewFinished()">Review game</button>
       <button class="btn" onclick="window.app.goToMenu()">Main menu</button>
     </div>
   </div>
@@ -584,6 +586,8 @@
 <script src="js/online.js"></script>
 <script src="js/qrcode.js"></script>
 <script src="js/invites.js"></script>
+<script src="js/grade.js"></script>
+<script src="js/review.js"></script>
 <script>
   (function () {
     const MODE_ICONS = {
