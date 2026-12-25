@@ -23,7 +23,7 @@ node server/test/server.test.mjs    # login, challenges, games, history (see the
 
 ## Put it online
 
-Cloudflare watches the `cloudflare` branch on GitHub and uploads every push to the test
+The live address is chex.usamagulzar.com. Cloudflare watches the `cloudflare` branch on GitHub and uploads every push to it and to the test
 address, https://chex-test.ugulzar-pk.workers.dev (Worker `chex-test` > Settings > Builds).
 By hand it is `npx wrangler deploy`.
 

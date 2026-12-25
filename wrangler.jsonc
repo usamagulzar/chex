@@ -18,6 +18,8 @@
     "GOOGLE_KEYS_URL": "https://www.googleapis.com/service_accounts/v1/jwk/securetoken@system.gserviceaccount.com",
     "FIRESTORE_URL": "https://firestore.googleapis.com"
   },
+  // The live address (its DNS record must be "Proxied"), next to the test address
+  "routes": [{ "pattern": "chex.usamagulzar.com/*", "zone_name": "usamagulzar.com" }],
   "workers_dev": true,
   "preview_urls": false,
   "observability": { "enabled": true }
