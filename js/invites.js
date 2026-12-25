@@ -1,5 +1,5 @@
 // --- WAITING FOR A FRIEND: CHALLENGES AND INVITE LINKS ----------------------------
-// The screens around them. The Firebase side is in multiplayer.js.
+// The screens around them. The connection to the server is in multiplayer.js.
 Object.assign(window.app, {
   showWaiting({ title, text, url = '' }) {
     document.getElementById('waitTitle').textContent = title;
@@ -49,7 +49,7 @@ Object.assign(window.app, {
       this.showInvite(await multi.createInvite(variants, color, clock, this.describeGame(variants, clock)));
     } catch (err) {
       console.error('Failed to create invite:', err);
-      alert("Couldn't create the link. Check your connection and try again.");
+      alert(err.message);
     }
     btn.disabled = false;
   },
@@ -88,9 +88,6 @@ Object.assign(window.app, {
     if (id && mine && mine.includes(`"${id}"`)) id = null;   // I opened my own link: same as a refresh
     if (multi.active) return;   // an online game was just resumed
 
-    // Firebase may still be restoring a signed-in account
-    for (let i = 0; i < 40 && !window.auth.googleUID; i++) await new Promise(r => setTimeout(r, 250));
-
     if (!id) {
       try {
         const invite = JSON.parse(mine);
@@ -99,7 +96,7 @@ Object.assign(window.app, {
       } catch (e) { sessionStorage.removeItem('chex_invite'); }
       return;
     }
-    if (!/^[A-Za-z0-9]{10,40}$/.test(id)) { alert("That invite link isn't complete. Ask your friend to send it again."); return; }
+    if (!/^[a-z0-5]{16}$/.test(id)) { alert("That invite link isn't complete. Ask your friend to send it again."); return; }
 
     let invite;
     try { invite = await multi.readInvite(id); }
@@ -109,16 +106,21 @@ Object.assign(window.app, {
       return;
     }
     if (!invite) { alert('This invite has been used or taken back. Ask your friend for a new link.'); return; }
-    if (invite.sender === multi.peerId) { alert("That's your own invite link. Send it to a friend."); return; }
+    if (invite.mine) { alert("That's your own invite link. Send it to a friend."); return; }
 
-    const host = invite.sender.charAt(0).toUpperCase() + invite.sender.slice(1);
-    const myColor = { w: 'b', b: 'w', random: 'random' }[invite.colorReq];
+    const host = nameOf(invite.from);
+    const myColor = { w: 'b', b: 'w', random: 'random' }[invite.color];
     const side = { w: 'You play White.', b: 'You play Black.', random: 'Colours are random.' }[myColor];
-    const join = await window.ui.confirm(`${this.describeGame(invite.variants, invite.clockConfig)}. ${side}`,
+    const join = await window.ui.confirm(`${this.describeGame(invite.variants, invite.clock)}. ${side}`,
       { title: `Play ${host}?`, ok: 'Join game', cancel: 'Not now' });
     if (!join || multi.active) return;
     this.showWaiting({ title: `Joining ${host}`, text: 'The game starts as soon as their page answers.' });
-    this.sendChallengeOrExplain(invite.sender, { ...invite.variants, inviteId: id }, myColor, invite.clockConfig,
-      { waitMs: 60000, noAnswer: `${host} isn't on the page any more. Ask them to open Chex and send a new link.` });
+    const res = await multi.joinInvite(id);
+    if (res.error) {
+      this.leaveWaiting();
+      alert(res.error === 'gone' ? 'This invite has been used or taken back. Ask your friend for a new link.' : explain(res));
+    } else if (res.waiting) {
+      this.showWaiting({ title: `Waiting for ${host}`, text: `${host} isn't on the page right now. The game starts when they come back. Keep this page open.` });
+    }
   }
 });

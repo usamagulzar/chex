@@ -2,3 +2,5 @@ node_modules/
 firebase-debug.log
 *-debug.log
 _backup_before_fixes/
+.wrangler/
+server/src/rules.generated.js

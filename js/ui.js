@@ -238,15 +238,7 @@ window.ui = {
     const historyContainer = document.getElementById('gameHistoryContainer');
     if (historyContainer) historyContainer.style.display = 'block';
 
-    // Determine sign-in state from the username itself, not from the async
-    // Firebase `isAuthenticated` flag. The username is restored from
-    // localStorage synchronously on load (before Firebase has resolved),
-    // and the rest of the app already enforces "signed out === Guest-prefixed
-    // username" as an invariant (see auth.js's onAuthStateChanged, signOut,
-    // and the anti-tamper check). Reusing that invariant here means the
-    // correct button shows immediately on load instead of flashing "Sign In"
-    // for a moment while Firebase catches up.
-    const isSignedIn = !!(auth.username && !window.isGuestName(auth.username));
+    const isSignedIn = auth.isAuthenticated;
 
     if (isSignedIn) {
       if (signInBtn) signInBtn.style.display = 'none';
@@ -259,12 +251,7 @@ window.ui = {
 
   setupMultiplayer() {
     const resetMulti = () => {
-      window.multi.active = false;
-      window.multi.isHost = false;
-      window.multi.gameId = null;
-      if (window.multi.unsubHeartbeat) window.multi.unsubHeartbeat();
-      if (window.multi.unsubMessages) window.multi.unsubMessages();
-      if (window.multi.heartbeatInterval) clearInterval(window.multi.heartbeatInterval);
+      window.multi.cleanupGame();
     };
 
     const bindBtn = (id, fn) => {
@@ -291,6 +278,8 @@ window.ui = {
 
     bindBtn('modeTabOnlineBtn', () => {
       this.showStep('stepMode');
+      // Ready before the button is pressed: browsers only allow the Google window right after a click
+      if (!window.auth.isAuthenticated) window.auth.loadFirebase().catch(() => {});
     });
 
     // -- Auth Bindings --------------------------------------------------------

@@ -86,6 +86,9 @@ let opponentFlipped = false;
 let over = false;
 let viewIndex = 0;
 let liveState = null;
+// Fog of War online: what the server says I can see and play, { seen, legal }.
+// The hidden pieces are not on this board at all, so it can't be worked out here.
+let fogView = null;
 
 // Chess960 (Fischer Random): king/rook home files, mirrored for both colors.
 // Standard chess keeps the defaults below (king on e-file, rooks on a/h-files),
@@ -110,6 +113,7 @@ Object.defineProperty(window, 'moveHistory', {
 });
 
 function initBoard(fen) {
+  fogView = null;
   realBoard = Array.from({ length: 8 }, () => Array(8).fill(null));
   // Only the placement field: callers sometimes pass a full FEN ("... w KQkq - 0 1"),
   // which used to add junk pieces past column 7 of the last row.
@@ -141,7 +145,8 @@ const cloneState = () => ({
   fullMoveNumber,
   lastMove: lastMove ? { ...lastMove } : null,
   dice: window.variants && window.variants.allowedDiceTypes ? [...window.variants.allowedDiceTypes] : null,
-  chess960Setup: { ...chess960Setup }
+  chess960Setup: { ...chess960Setup },
+  fogView
 });
 
 function restoreState(s) {
@@ -152,6 +157,7 @@ function restoreState(s) {
   halfMoveClock = s.halfMoveClock;
   fullMoveNumber = s.fullMoveNumber;
   lastMove = s.lastMove ? { ...s.lastMove } : null;
+  fogView = s.fogView || null;
   if (s.chess960Setup) chess960Setup = { ...s.chess960Setup };
   if (window.variants && s.dice) {
     window.variants.allowedDiceTypes = [...s.dice];
@@ -417,6 +423,7 @@ function inCheck(color, b) {
 function legalMovesForPiece(r, c, b, enPassantSquare, castlingRights, ignoreDice = false) {
   const p = b[r][c];
   if (!p) return [];
+  if (fogView && b === realBoard) return fogView.legal.filter(m => m.from === r * 8 + c);
   // Dice Chess / Hand and Brain variants - skip non-allowed piece types
   if (!ignoreDice && window.variants && (window.variants.isDiceChessActive || window.variants.isHandAndBrainActive) && !window.variants.isDicePieceAllowed(p)) {
     return [];
@@ -524,7 +531,7 @@ function moveToSAN(from, to, piece, cap, flags, bb, isMate, isChk, promo, enPass
       for (let c = 0; c < 8; c++) {
         if (r === from.r && c === from.c) continue;
         const p = bb[r][c];
-        if (p?.color === piece.color && p?.type === pType && legalMovesForPiece(r, c, bb, _ep, _cast).some(m => m.r === to.r && m.c === to.c)) {
+        if (p?.color === piece.color && p?.type === pType && legalMovesForPiece(r, c, bb, _ep, _cast, true).some(m => m.r === to.r && m.c === to.c)) {
           amb.push({ r, c });
         }
       }
@@ -871,7 +878,10 @@ function importPgn(pgnStr) {
       // Handles wrong disambiguation, absent/wrong capture markers, etc.
       if (!matched && destSq) {
         const pieceLetter = /^[NBRQK]/.test(nm) ? nm[0] : 'P';
-        const fuzzy = candidates.filter(c => c.piece.type === pieceLetter);
+        // "Rhb1" / "N1f3": the letters between piece and square say which one moved
+        const hint = pieceLetter === 'P' ? '' : nm.slice(1, nm.lastIndexOf(destSq));
+        let fuzzy = candidates.filter(c => c.piece.type === pieceLetter);
+        if (fuzzy.length > 1) fuzzy = fuzzy.filter(c => [...hint].every(ch => squareToAlg(c.mv.from.r, c.mv.from.c).includes(ch)));
         if (fuzzy.length === 1) {
           const fz = fuzzy[0];
           matched = { from: fz.mv.from, to: fz.mv.to, flags: fz.rawFlags, promo: fz.promo, piece: fz.piece, cap: fz.cap, san: fz.san };
@@ -1001,6 +1011,7 @@ function importPgn(pgnStr) {
 }
 
 window.getVisibleSquares = function(playerColor) {
+  if (fogView) return fogView.seen;
   const visible = new Set();
   const noCastlingRights = { wK: false, wQ: false, bK: false, bQ: false };
 

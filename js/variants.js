@@ -70,47 +70,38 @@ window.variants = {
 
 requestBrainMove(color) {
   if (!this.handAndBrainEnabled) return;
-
-  // Same rule as dice: only compute if it's offline, or actively our turn.
-  // Otherwise wait for the mover's client to push it via Firebase.
-  if (window.multi && window.multi.active && window.multi.myColor !== color) {
-    this.brainSuggestedPiece = null;
-    if (window.app && window.app.renderAll) window.app.renderAll();
-    return;
-  }
-
   this.brainSuggestedPiece = null; // show "Thinking..." while it searches
   if (window.app && window.app.renderAll) window.app.renderAll();
+  if (window.multi && window.multi.active) return;   // online, the hint comes back from the server
+  this.askBrain(type => {
+    this.brainSuggestedPiece = type;
+    if (window.app && window.app.renderAll) window.app.renderAll();
+  });
+},
 
-  const fen = boardToFen(board, color, castling, enPassantSquare);
-
+// Asks Stockfish which piece to move, and passes on its type
+askBrain(done) {
+  const color = turn, fen = boardToFen(board, color, castling, enPassantSquare);
   window.brainEngine.requestMove(fen, (moveStr) => {
     // Ignore a late answer for a position that is no longer on the board
     if (boardToFen(board, turn, castling, enPassantSquare) !== fen) return;
-    const col = moveStr.charCodeAt(0) - 'a'.charCodeAt(0);
-    const row = '8'.charCodeAt(0) - moveStr.charCodeAt(1);
-    const piece = board[row][col];
-    if (!piece) return;
-
-    this.brainSuggestedPiece = piece.type;
-    if (window.app && window.app.renderAll) window.app.renderAll();
-
-    // Same pattern as dice: whoever just computed it pushes to Firebase.
-    if (window.multi && window.multi.active && window.multi.gameId) {
-      rtdb.ref('games/' + window.multi.gameId).update({
-        brainSuggestedPiece: piece.type
-      });
-    }
+    const best = board['8'.charCodeAt(0) - moveStr.charCodeAt(1)][moveStr.charCodeAt(0) - 'a'.charCodeAt(0)];
+    // Stockfish knows nothing about dice or double pieces: its choice may be one that can't move
+    const hint = this.brainSuggestedPiece;
+    this.handAndBrainEnabled = false;
+    const types = [...new Set(allLegalMoves(color, board, enPassantSquare, castling).map(m => board[m.from.r][m.from.c].type))];
+    this.handAndBrainEnabled = true;
+    this.brainSuggestedPiece = hint;
+    const type = best && types.includes(best.type) ? best.type : types[0];
+    if (type) done(type);
   });
 },
 
 rollDice(color) {
     if (!this.diceChessEnabled) return;
     
-    // NEW LOGIC: Only roll if we are offline, OR if it is actively our turn.
-    // If it's the opponent's turn, we skip rolling and wait for them to send it.
-    if (window.multi && window.multi.active && window.multi.myColor !== color)
-    {
+    // Online, the server rolls
+    if (window.multi && window.multi.active) {
       this.allowedDiceTypes = [];
       if (window.app && window.app.renderAll) window.app.renderAll();
       return;
@@ -143,17 +134,6 @@ rollDice(color) {
         [shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]];
       }
       this.allowedDiceTypes = [shuffled[0], shuffled[1]];
-    }
-
-    // Whoever just rolled the dice sends it to Firebase via its own
-    // dedicated field (NOT the shared `signal` channel - that's used for
-    // one-off proposals like undo/draw/reset, and this fires on every move).
-    if (window.multi && window.multi.active) {
-      if (window.multi.gameId) {
-        rtdb.ref('games/' + window.multi.gameId).update({
-          currentDice: this.allowedDiceTypes.join(',')
-        });
-      }
     }
   },
 

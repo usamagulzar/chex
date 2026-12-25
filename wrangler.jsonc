@@ -1,0 +1,22 @@
+// Cloudflare settings: see server/README.md
+{
+  "name": "chex-test",
+  "main": "server/src/worker.js",
+  "compatibility_date": "2026-03-01",
+  "build": { "command": "node server/build-rules.mjs", "watch_dir": ["js", "server"] },
+  // The site itself: free and unlimited, never counted as requests
+  "assets": { "directory": ".", "html_handling": "auto-trailing-slash", "run_worker_first": ["/api/*"] },
+  "d1_databases": [{ "binding": "DB", "database_name": "chex" }],
+  "durable_objects": { "bindings": [{ "name": "GAME", "class_name": "Game" }, { "name": "LOBBY", "class_name": "Lobby" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Game", "Lobby"] }],
+  // Per visitor: at most 60 sign-ins, uploads and changes a minute
+  "ratelimits": [{ "name": "LIMIT", "namespace_id": "4101", "simple": { "limit": 60, "period": 60 } }],
+  "vars": {
+    "MAX_GAMES_PER_DAY": "2500",
+    "REGION": "me",
+    "FIREBASE_PROJECT": "chex-6369e",
+    "GOOGLE_KEYS_URL": "https://www.googleapis.com/service_accounts/v1/jwk/securetoken@system.gserviceaccount.com",
+    "FIRESTORE_URL": "https://firestore.googleapis.com"
+  },
+  "observability": { "enabled": true }
+}

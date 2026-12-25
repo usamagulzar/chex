@@ -1,7 +1,7 @@
 // --- CHEX SERVICE WORKER ----------------------------------------------------
 // Bump this on every deploy that changes any cached file. Old caches are
 // purged automatically on activate, so this is the only version knob you need.
-const CACHE_VERSION = 'chex-v16';
+const CACHE_VERSION = 'chex-v17';
 const STATIC_CACHE = `${CACHE_VERSION}-static`;
 const RUNTIME_CACHE = `${CACHE_VERSION}-runtime`;
 
@@ -12,7 +12,6 @@ const SCOPE = self.registration.scope; // e.g. https://usamagulzar.github.io/che
 // domain root or a sub-path (GitHub Pages project sites).
 const PRECACHE_URLS = [
   '',
-  'index.html',
   'manifest.json',
   'css/style.css',
   'fonts.css',
@@ -31,6 +30,7 @@ const PRECACHE_URLS = [
   'js/botplay.js',
   'js/premove.js',
   'js/openings.js',
+  'js/online.js',
   'js/invites.js',
   'data/openings.json',
   'js/stockfish-18-lite-single.js',
@@ -39,15 +39,6 @@ const PRECACHE_URLS = [
   'icons/icon-512.png',
   'offline.html'
 ].map((p) => new URL(p, SCOPE).toString());
-
-// Never cache Firebase's live data channels — these must always hit the
-// network, or multiplayer state will go stale / silently fail offline.
-const NEVER_CACHE_HOSTS = [
-  'firestore.googleapis.com',
-  'firebaseio.com',
-  'identitytoolkit.googleapis.com',
-  'securetoken.googleapis.com'
-];
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
@@ -98,6 +89,7 @@ self.addEventListener('fetch', (event) => {
   if (url.protocol !== 'http:' && url.protocol !== 'https:') return; // chrome-extension:, data:, blob: ...
 
   const sameOrigin = url.origin === self.location.origin;
+  if (sameOrigin && url.pathname.startsWith('/api/')) return;   // the game server: always live
   if (!sameOrigin && !CACHEABLE_CDN_HOSTS.includes(url.hostname)) return;
 
   // Navigations (loading the app itself): network first so players always get
@@ -108,7 +100,7 @@ self.addEventListener('fetch', (event) => {
         .then((res) => { putInCache(STATIC_CACHE, req, res); return res; })
         .catch(() =>
           caches.match(req)
-            .then((hit) => hit || caches.match(new URL('index.html', SCOPE).toString()))
+            .then((hit) => hit || caches.match(new URL('', SCOPE).toString()))
             .then((hit) => hit || caches.match(new URL('offline.html', SCOPE).toString()))
             .then((hit) => hit || offlineResponse())
         )

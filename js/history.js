@@ -127,5 +127,54 @@ window.historyStorage = {
       };
       getRequest.onerror = (e) => reject(e.target.error);
     });
+  },
+
+  // --- Online copy for signed-in players ---
+  // Online games are saved by the server itself. Games against the computer or on this
+  // device are sent up from here, once each.
+  async api(path, data) {
+    const res = await fetch('/api/history' + path, {
+      method: data ? 'POST' : 'GET', body: data && JSON.stringify(data),
+      headers: { Authorization: 'Bearer ' + window.auth.pass }
+    });
+    if (!res.ok) throw new Error('history ' + res.status);
+    return res.json();
+  },
+
+  sync() {
+    this.syncing = (this.syncing || Promise.resolve()).then(() => this.upload()).catch(err => console.warn('History not synced yet:', err));
+    return this.syncing;
+  },
+  async upload() {
+    const uid = window.auth.googleUID;
+    if (!uid) return;
+    const playing = !over && window.app.activeGameId;
+    const mine = (await this.getGames()).filter(g => !g.isMultiplayer && g.synced !== uid && g.id !== playing);
+    for (let i = 0; i < mine.length; i += 20) {
+      const part = mine.slice(i, i + 20);
+      const { saved } = await this.api('', { games: part });
+      for (const g of part) if (saved.includes(g.id)) await this.saveGame({ ...g, synced: uid });
+      if (window.auth.googleUID !== uid) return;
+    }
+  },
+
+  // One page of history, newest first: { games, next }. Signed in, it is the online one,
+  // plus anything that so far is only on this device.
+  async getPage(before) {
+    const local = await this.getGames();
+    if (!window.auth.isAuthenticated) return { games: local, next: null };
+    await this.sync();
+    const page = await this.api(before ? '?before=' + before : '');
+    const ids = new Set(page.games.map(g => g.id));
+    const extra = before ? [] : local.filter(g => g.synced !== window.auth.googleUID && !ids.has(g.id) && !g.isMultiplayer);
+    return { games: [...page.games.map(g => ({ ...g, online: true })), ...extra].sort((a, b) => b.date - a.date), next: page.next };
+  },
+  async star(g, starred) {
+    if (g.online) await this.api('/star', { id: g.id, starred });
+    await this.setStarred(g.id, starred);
+  },
+  async remove(g) {
+    if (g.online) await this.api('/delete', { id: g.id });
+    await this.deleteGame(g.id);
   }
 };
