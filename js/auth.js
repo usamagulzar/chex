@@ -9,7 +9,8 @@ const firebaseConfig = {
   appId: "1:237580909329:web:6a46754688f73b7c05eab0"
 };
 const FIREBASE_SDK = 'https://www.gstatic.com/firebasejs/10.9.0/';
-const PASS_KEY = 'chex_pass';
+const PASS_KEY = 'chex_pass';     // who this browser is, shared by all its tabs
+const GUEST_KEY = 'chex_guest';   // its guest identity, kept while signed in to an account
 
 // Guest names of older versions (the server now gives out names like Knight7)
 function isGuestName(name) {
@@ -24,9 +25,10 @@ window.auth = {
   pass: null,
 
   init() {
-    try { this.use(JSON.parse(localStorage.getItem(PASS_KEY)), false); } catch (e) {}
+    this.use(this.saved(PASS_KEY), false);
     // A guest with an old-style name gets a new one, unless a game is waiting to be resumed
-    if (this.pass && !this.isAuthenticated && isGuestName(this.username) && !sessionStorage.getItem('chessology_session')) this.becomeGuest();
+    if (this.pass && !this.isAuthenticated && isGuestName(this.username) && !sessionStorage.getItem('chessology_session')) this.forget();
+    window.addEventListener('storage', e => { if (e.key === PASS_KEY && e.newValue) this.follow(); });
     const oldName = localStorage.getItem('chessology_username');
     localStorage.removeItem('chessology_username');
     if (!this.pass) this.username = 'Guest';
@@ -34,6 +36,23 @@ window.auth = {
     // Signed in before Chex had its own server: carry that login over
     if (!this.pass && oldName && !isGuestName(oldName)) this.starting = this.carryOver().catch(err => console.warn('Old login not restored:', err));
     this.ready().then(() => multi.connect(), () => multi.connect());   // offline: keeps trying by itself
+  },
+
+  saved(key) {
+    try {
+      const me = JSON.parse(localStorage.getItem(key));
+      return me && me.pass && me.name ? me : null;
+    } catch (e) { return null; }
+  },
+  oldGuest(me) { return me.guest && isGuestName(me.name); },
+
+  // Another tab got a name, signed in or signed out: this tab becomes the same player
+  follow() {
+    const me = this.saved(PASS_KEY);
+    if (!me || me.pass === this.pass || (multi.active && !over)) return;
+    const same = me.name === this.username;
+    this.use(me, false);
+    if (!same) multi.reconnect();
   },
 
   // Takes on an identity from the server: { pass, uid, name, guest }
@@ -45,7 +64,10 @@ window.auth = {
     this.username = me.name;
     this.isAuthenticated = !me.guest;
     this.googleUID = me.guest ? null : me.uid;
-    if (save) localStorage.setItem(PASS_KEY, JSON.stringify(me));
+    if (save) {
+      localStorage.setItem(PASS_KEY, JSON.stringify(me));
+      if (me.guest) localStorage.setItem(GUEST_KEY, JSON.stringify(me));
+    }
     multi.peerId = me.name;
     window.ui.syncAuthUI();
     if (this.isAuthenticated) window.historyStorage.sync();
@@ -65,19 +87,44 @@ window.auth = {
   async ready({ renew = false } = {}) {
     if (this.starting) await this.starting;
     if (this.pass && (this.isAuthenticated || (!renew && Date.now() - this.since < 30 * 86400000))) return this.pass;
-    this.getting ||= this.post('session', { pass: this.pass }).then(me => this.use(me)).finally(() => { this.getting = null; });
+    this.getting ||= this.getPass().finally(() => { this.getting = null; });
     await this.getting;
     return this.pass;
   },
 
-  // The server no longer accepts this pass (for example, an account's year is over)
+  // One tab at a time, so that tabs opened together don't each get a guest name of their own
+  getPass() {
+    const get = async () => {
+      const me = this.saved(PASS_KEY);
+      if (me && me.pass !== this.pass && !this.oldGuest(me)) return this.use(me, false);
+      this.use(await this.post('session', { pass: this.pass }));
+    };
+    return navigator.locks ? navigator.locks.request(PASS_KEY, get) : get();
+  },
+
+  // Connecting keeps failing. Only the server's own word ends a login (for example, an
+  // account's year is over): having no internet must not sign anybody out.
   async passRefused() {
-    if (this.isAuthenticated) this.becomeGuest();
+    if (this.isAuthenticated) {
+      const { pass } = this;
+      const res = await fetch('/api/history?before=1', { headers: { Authorization: 'Bearer ' + pass } });
+      if (res.status !== 401) return this.pass;
+      if (this.pass === pass) this.becomeGuest();
+    }
     return this.ready({ renew: true });
   },
 
+  // Back to the guest this browser was before signing in, or a new one
   becomeGuest() {
     localStorage.removeItem(PASS_KEY);
+    this.forget();
+    const me = this.saved(GUEST_KEY);
+    if (me && !this.oldGuest(me)) {
+      localStorage.setItem(PASS_KEY, JSON.stringify(me));
+      this.use(me, false);
+    }
+  },
+  forget() {
     this.pass = this.googleUID = null;
     this.isAuthenticated = false;
     this.username = 'Guest';
