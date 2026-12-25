@@ -160,7 +160,7 @@ console.log('Rules text');
   check('every variant is explained', ['draftEnabled', 'chess960Enabled', 'grasshopperEnabled', 'hiddenQueenEnabled', 'fogOfWarEnabled', 'diceChessEnabled', 'handAndBrainEnabled', 'identityTheftEnabled'].every(k => titles({ [k]: true }).length >= 2), true);
   check('a mix gets its own section', titles({ diceChessEnabled: true, identityTheftEnabled: true }), ['Dice', 'Identity Theft', 'Together', 'Winning']);
   const text = JSON.stringify(gameRules({ fogOfWarEnabled: true, diceChessEnabled: true }));
-  check('fog is won by taking the king', text.includes('Capture the king') && !text.includes('Checkmate the king') && !text.includes('In check'), true);
+  check('fog is won by taking the king', text.includes('Capture the king') && !text.includes('Checkmate wins') && !text.includes('In check'), true);
 }
 
 console.log('Computer opponents');
