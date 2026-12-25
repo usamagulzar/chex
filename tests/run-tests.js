@@ -152,6 +152,14 @@ console.log('Hidden Queen and Grasshopper');
 }
 
 // --- Computer opponents ---
+console.log('Offline files');
+{
+  const read = f => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
+  const sw = read('sw.js');
+  const missing = [...read('index.html').matchAll(/<script src="(js\/[^"]+)"/g)].map(m => m[1]).filter(f => !sw.includes(`'${f}'`));
+  check('every script of the page is in the service worker list', missing, []);
+}
+
 console.log('Rules text');
 {
   const { gameRules } = require('../js/rules.js');

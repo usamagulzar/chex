@@ -1,7 +1,8 @@
 // --- CHEX SERVICE WORKER ----------------------------------------------------
-// Bump this on every deploy that changes any cached file. Old caches are
-// purged automatically on activate, so this is the only version knob you need.
-const CACHE_VERSION = 'chex-v26';
+// Bump this on EVERY deploy: a player keeps the files of one version, all from the same
+// deploy, until a new version is here completely. Files are never refreshed one by one,
+// because old and new ones don't work together.
+const CACHE_VERSION = 'chex-v27';
 const STATIC_CACHE = `${CACHE_VERSION}-static`;
 const RUNTIME_CACHE = `${CACHE_VERSION}-runtime`;
 
@@ -46,7 +47,7 @@ const PRECACHE_URLS = [
 self.addEventListener('install', (event) => {
   event.waitUntil(
     caches.open(STATIC_CACHE)
-      .then((cache) => cache.addAll(PRECACHE_URLS))
+      .then((cache) => cache.addAll(PRECACHE_URLS.map((url) => new Request(url, { cache: 'no-cache' }))))
       .then(() => self.skipWaiting())
   );
 });
@@ -95,36 +96,26 @@ self.addEventListener('fetch', (event) => {
   if (sameOrigin && url.pathname.startsWith('/api/')) return;   // the game server: always live
   if (!sameOrigin && !CACHEABLE_CDN_HOSTS.includes(url.hostname)) return;
 
-  // Navigations (loading the app itself): network first so players always get
-  // the latest shell when online; then the cached page, then the offline page.
-  if (req.mode === 'navigate') {
+  // The app's own page, with or without ?invite=...: from the same version as its scripts.
+  // index.html reloads by itself when a newer version has arrived.
+  const shell = new URL('', SCOPE);
+  const isShell = req.mode === 'navigate' && (url.pathname === shell.pathname || url.pathname === shell.pathname + 'index.html');
+  if (req.mode === 'navigate' && !isShell) {
     event.respondWith(
-      fetch(req)
-        .then((res) => { putInCache(STATIC_CACHE, req, res); return res; })
-        .catch(() =>
-          caches.match(req)
-            .then((hit) => hit || caches.match(new URL('', SCOPE).toString()))
-            .then((hit) => hit || caches.match(new URL('offline.html', SCOPE).toString()))
-            .then((hit) => hit || offlineResponse())
-        )
+      fetch(req).catch(() => caches.match(new URL('offline.html', SCOPE).toString()).then((hit) => hit || offlineResponse()))
     );
     return;
   }
 
-  // Static files (same-origin JS / CSS / wasm / icons / fonts, and the Firebase
-  // SDK): serve from cache when we have it and refresh it in the background,
-  // otherwise go to the network.
+  // Everything else, and the Firebase SDK: from this version's cache, or the network the first time
   const cacheName = sameOrigin ? STATIC_CACHE : RUNTIME_CACHE;
   event.respondWith(
-    caches.match(req).then((cached) => {
-      const network = fetch(req)
-        .then((res) => { putInCache(cacheName, req, res); return res; })
-        .catch(() => cached || offlineResponse());
-      if (cached) {
-        event.waitUntil(network.then(() => {}, () => {}));
-        return cached;
-      }
-      return network;
-    })
+    caches.open(cacheName)
+      .then((cache) => cache.match(isShell ? shell.toString() : req))
+      .then((cached) => cached || fetch(req).then((res) => {
+        if (!isShell) putInCache(cacheName, req, res);
+        return res;
+      }))
+      .catch(() => offlineResponse())
   );
 });

@@ -666,6 +666,15 @@ if (window.visualViewport) {
 
   // --- PWA: service worker registration ---
   if ('serviceWorker' in navigator) {
+    // A new version has just arrived: show it at once, unless the player is busy.
+    // Then it comes with the next visit.
+    // A page opened from an invite link has already used the link up.
+    const hadVersion = !!navigator.serviceWorker.controller && !location.search.includes('invite=');
+    navigator.serviceWorker.addEventListener('controllerchange', () => {
+      const busy = window.app.gameState !== 'setup' || multi.active || moveHistory.length || multi.invite || multi.challenge
+        || multi.joining || document.querySelector('.overlay.show') || document.getElementById('connIdInput').value;
+      if (hadVersion && !busy && performance.now() < 60000) location.reload();
+    });
     window.addEventListener('load', () => {
       navigator.serviceWorker.register('sw.js').catch((err) => {
         console.warn('Service worker registration failed:', err);
