@@ -1316,16 +1316,17 @@ if ((isEvalVisible || isBestMoveVisible) && window.analysis && !window.variants.
     if (!this.waitingForOpponent) this.clearPremove();   // keep it while the bot's move is played
     this.execMoveDirect(fromRow, fromCol, toRow, toCol, flags, promo);
 
-    // Roll dice / Think Stockfish
-    if (window.variants.diceChessEnabled) window.variants.rollDice(turn);
-    if (window.variants.handAndBrainEnabled) window.variants.requestBrainMove(turn);
-
+    // First of all, before anything is drawn
     if (multi.active) {
       multi.sendMove({
         from: squareToAlg(fromRow, fromCol), to: squareToAlg(toRow, toCol),
         castle: !!flags.castle, promo: promo || undefined
       }, !window.pendingPowerSelection);   // else the power choice sends it
     }
+
+    // Roll dice / Think Stockfish
+    if (window.variants.diceChessEnabled) window.variants.rollDice(turn);
+    if (window.variants.handAndBrainEnabled) window.variants.requestBrainMove(turn);
 
     this.renderAll();
     this.botTurn();
@@ -1887,11 +1888,15 @@ if (window.variants && window.variants.diceChessEnabled) {
   // --- KEYBOARD PLAY -----------------------------------------------------------
   // Tab to the board, arrow keys move a cursor, Enter / Space picks up and places.
   bindBoardKeyboard(el) {
-    let viaPointer = false;
-    el.addEventListener('pointerdown', () => { viaPointer = true; this.setKbdCursor(null); }, true);
-    window.addEventListener('pointerup', () => { viaPointer = false; });
+    // Only for someone who came here with the Tab key: focus also returns to the board by
+    // itself, when a dialog closes or the window comes to the front
+    let viaTab = false;
+    document.addEventListener('keydown', e => { viaTab = e.key === 'Tab'; }, true);
+    document.addEventListener('pointerdown', () => { viaTab = false; }, true);
+    window.addEventListener('blur', () => { viaTab = false; });
+    el.addEventListener('pointerdown', () => this.setKbdCursor(null), true);
     el.addEventListener('focus', () => {
-      if (!viaPointer) this.setKbdCursor(this._kbdLast || { r: flipped ? 1 : 6, c: flipped ? 3 : 4 });
+      if (viaTab) this.setKbdCursor(this._kbdLast || { r: flipped ? 1 : 6, c: flipped ? 3 : 4 });
     });
     el.addEventListener('blur', () => this.setKbdCursor(null));
     el.addEventListener('keydown', e => {
@@ -1948,6 +1953,7 @@ if (window.variants && window.variants.diceChessEnabled) {
   },
 
   onPointerDown(e) {
+    if (multi.active && !over) multi.warm();
     if (pointerId !== null || window.pendingPowerSelection) return;
     if (this.hidingColor) {
       const s = sqFromXY(e.clientX, e.clientY);
@@ -2715,7 +2721,7 @@ if (window.variants && window.variants.diceChessEnabled) {
       window.timer.blackTime = Math.max(0, window.timer.blackTime - inc);
     }
     window.timer.activeSide = moverColor;
-    window.timer.lastTick = Date.now();
+    window.timer.lastTick = window.timer.now();
     if (!window.timer.active) window.timer.start(moverColor);
   }
   if (window.variants.handAndBrainEnabled && this.gameState === 'playing') window.variants.requestBrainMove(turn);
@@ -3202,9 +3208,14 @@ if (window.variants && window.variants.diceChessEnabled) {
   handleTimeOut(color) {
     if (over) return;
     if (multi.active) {
-      // The server has the real clocks. Ask it, and ask again if its answer gets lost.
-      multi.send({ t: 'time' });
-      setTimeout(() => { if (multi.active && !over && turn === color && !window.timer.active) this.handleTimeOut(color); }, 1500);
+      // The server has the real clocks. It leaves half a second for a move on its way, so ask
+      // right after that, and again if the answer gets lost.
+      clearTimeout(this.flagTimer);
+      this.flagTimer = setTimeout(() => {
+        if (!multi.active || over || turn !== color || window.timer.active) return;
+        multi.send({ t: 'time' });
+        this.handleTimeOut(color);
+      }, 520);
       return;
     }
     // FIDE: if the side that still has time cannot possibly mate, a flag fall is a draw

@@ -26,6 +26,13 @@ export class Game extends DurableObject {
     this.savedAt = this.match?.s.moves.length || 0;
   }
 
+  // For near.js: how far is it to here, and which city is this?
+  echo() { return true; }
+  async where() {
+    const trace = await (await fetch('https://cloudflare.com/cdn-cgi/trace')).text().catch(() => '');
+    return /colo=(\w+)/.exec(trace)?.[1] || null;
+  }
+
   // Called by the lobby
   async create(setup) {
     if (this.match) return;
@@ -63,7 +70,7 @@ export class Game extends DurableObject {
     const now = Date.now(), before = m.s.v;
     let no = null;
     switch (msg.t) {
-      case 'move': no = m.play(color, msg.m, msg.n, now); break;
+      case 'move': no = m.play(color, msg.m, msg.n, now, msg.at); break;
       case 'brain': no = m.setBrain(color, msg.p, msg.n); break;
       case 'draft': no = m.lockDraft(color, msg.fen, now); break;
       case 'queen': no = m.hideQueen(color, msg.sq, now); break;
@@ -72,6 +79,7 @@ export class Game extends DurableObject {
       case 'resign': no = m.resign(color); break;
       case 'left': no = m.claimLeft(color, now); break;
       case 'time': m.claimTime(now) || (no = 'still time'); break;
+      case 'clock': send(ws, { t: 'clock', c: msg.c, s: now }); return;
       case 'sync': no = 'sync'; break;
       default: return;
     }
@@ -94,6 +102,9 @@ export class Game extends DurableObject {
   // After every change: remember it and tell both players
   async changed(refused) {
     const m = this.match;
+    // The players first, the one who waits for the move before the other: messages sent after
+    // writing to disk are held back until that is done
+    for (const c of [m.turn, m.turn === 'w' ? 'b' : 'w']) this.tell(c, refused?.color === c ? refused.no : null);
     if (m.s.result && !m.s.savedResult) {
       m.s.savedResult = true;
       this.toDisk();
@@ -102,10 +113,7 @@ export class Game extends DurableObject {
     } else if (m.s.moves.length >= this.savedAt + SAVE_EVERY || m.s.moves.length < this.savedAt) {
       this.toDisk();
     }
-    for (const c of ['w', 'b']) {
-      this.socketOf(c)?.serializeAttachment({ color: c, state: m.s });
-      this.tell(c, refused?.color === c ? refused.no : null);
-    }
+    for (const c of ['w', 'b']) this.socketOf(c)?.serializeAttachment({ color: c, state: m.s });
   }
 
   toDisk() {

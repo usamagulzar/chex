@@ -1,6 +1,5 @@
 // --- CHESSOLOGY TIMER LOGIC ------------------------------------------------
 const TIMER_TIMING = {
-  CLOCK_TICK_MS: 100,
   TENTHS_THRESHOLD_MS: 10000
 };
 
@@ -11,9 +10,12 @@ window.timer = {
   blackTime: 0,
   whiteInc: 0,
   blackInc: 0,
-  lastTick: 0,
-  interval: null,
+  lastTick: 0,         // in now() time
+  timeout: null,
   activeSide: 'w',
+
+  // Online, both players count in the server's time, so their clocks show the same
+  now() { return window.multi && window.multi.active ? window.multi.serverNow() : Date.now(); },
 
   init(wTimeSec, bTimeSec, wIncSec, bIncSec) {
     if (wTimeSec === 0 && bTimeSec === 0) {
@@ -32,18 +34,18 @@ window.timer = {
     this.render();
   },
 
-  start(side) {
+  // since: when the times now in whiteTime and blackTime were right
+  start(side, since = this.now()) {
     if (!this.enabled || (window.app && window.app.over)) return;
     this.activeSide = side;
     this.active = true;
-    this.lastTick = Date.now();
-    if (!this.interval) {
-      this.interval = setInterval(() => this.tick(), TIMER_TIMING.CLOCK_TICK_MS);
-    }
+    this.lastTick = since;
+    this.tick();
   },
 
   switchTurn(newSide) {
     if (!this.enabled || !this.active) return;
+    this.count();
     // Add increment to the player who just moved
     if (this.activeSide === 'w') {
       this.whiteTime += this.whiteInc;
@@ -51,36 +53,36 @@ window.timer = {
       this.blackTime += this.blackInc;
     }
     this.activeSide = newSide;
-    this.lastTick = Date.now();
-    this.render();
+    this.tick();
   },
 
   stop() {
     this.active = false;
-    if (this.interval) {
-      clearInterval(this.interval);
-      this.interval = null;
-    }
+    clearTimeout(this.timeout);
+  },
+
+  // Takes the time since the last look off the running clock. Returns what is left.
+  count() {
+    const now = this.now(), key = this.activeSide === 'w' ? 'whiteTime' : 'blackTime';
+    this[key] = Math.max(0, this[key] - (now - this.lastTick));
+    this.lastTick = now;
+    return this[key];
   },
 
   tick() {
     if (!this.active) return;
-    const now = Date.now();
-    const deltaTime = now - this.lastTick;
-    this.lastTick = now;
-
-    if (this.activeSide === 'w') {
-      this.whiteTime = Math.max(0, this.whiteTime - deltaTime);
-      if (this.whiteTime === 0) { this.timeOut('w'); return; }
-    } else {
-      this.blackTime = Math.max(0, this.blackTime - deltaTime);
-      if (this.blackTime === 0) { this.timeOut('b'); return; }
-    }
+    const left = this.count();
+    if (left === 0) { this.timeOut(this.activeSide); return; }
     this.render();
+    // Look again exactly when the shown time changes, so two screens change together
+    const step = left > TIMER_TIMING.TENTHS_THRESHOLD_MS ? 1000 : 100;
+    clearTimeout(this.timeout);
+    this.timeout = setTimeout(() => this.tick(), (left % step || step) + 1);
   },
 
   timeOut(color) {
     this.stop();
+    this.render();
     if (window.app && window.app.handleTimeOut) {
       window.app.handleTimeOut(color);
     }

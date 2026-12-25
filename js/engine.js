@@ -532,6 +532,7 @@ function applyMv(boardState, from, to, flags, promo) {
       if (pIdx !== -1) p.types.splice(pIdx, 1);
       if (!p.types.includes(promo)) p.types.push(promo);
       p.types.sort((a, b) => (PIECE_VALUES[b] || 0) - (PIECE_VALUES[a] || 0));
+      p.type = p.types[0];   // Identity Theft: the strongest power names the piece
     }
   }
   return newBoard;

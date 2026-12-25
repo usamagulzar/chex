@@ -162,6 +162,17 @@ console.log('Hidden Queen');
   ok('a hidden queen gives no check and takes no king', !m.check && say(m, 'w', 'f6f7') === 'illegal' && m.s.moves.length === 6, m.pgn());
   ok('it may reach the last rank as a queen', say(m, 'w', 'f6h8') === 'illegal' && say(m, 'w', 'f6d8') === 'illegal');
 }
+{
+  const m = game({}, { wTime: 60, bTime: 60 });
+  m.play('w', { from: 'e2', to: 'e4' }, 0, T + 5100, T + 5000);
+  ok('the way to the server is not taken off the clock', m.s.time.w === 55000, m.s.time.w);
+  m.play('b', { from: 'e7', to: 'e5' }, 1, T + 10100, T);
+  ok('but only 0.2 seconds of it, whatever the browser says', m.s.time.b === 60000 - 4800, m.s.time.b);
+  m.play('w', { from: 'g1', to: 'f3' }, 2, T + 11100, T + 99999);
+  ok('nor a time in the future', m.s.time.w === 54000 && m.view('w', T + 11600).at === T + 11600 && m.view('w', T).last.to === 'f3', m.s.time.w);
+  const old = JSON.parse(JSON.stringify(m.s)); old.moves = old.moves.map(x => x.split('|').slice(0, 4).join('|'));
+  ok('games saved before this version still open', new Match(old).pgn() === m.pgn());
+}
 ok('odd settings are cleaned', cleanClock({ wTime: 'x', bTime: 60 }).wTime === 60 && cleanVariants({ fogOfWarEnabled: 'yes', evil: 1 }).fogOfWarEnabled === false && cleanVariants(null) !== null);
 {
   const { guestName, isGuestName } = await import('../src/guests.js');

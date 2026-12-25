@@ -256,6 +256,39 @@ window.multi = {
     return res;
   },
 
+  // --- The server's clock ---
+  // Each answer to a "clock" question gives the difference between the two clocks, wrong by
+  // at most half its way there and back. The quickest answer is the most exact one.
+  offset: null,       // server time = performance.now() + offset
+  quickest: Infinity,
+  askedAt: -Infinity,
+
+  serverNow() { return this.offset === null ? Date.now() : performance.now() + this.offset; },
+
+  askClock(times = 1) {
+    this.askedAt = performance.now();
+    if (this.line) this.line.send({ t: 'clock', c: this.askedAt });
+    clearTimeout(this.clockTimer);
+    if (times > 1) this.clockTimer = setTimeout(() => this.askClock(times - 1), 250);
+  },
+  onClock(m) {
+    const now = performance.now(), trip = now - m.c;
+    this.quickest += 1;      // an old answer slowly counts for less: clocks drift
+    if (trip > this.quickest) return;
+    this.quickest = trip;
+    this.offset = m.s + trip / 2 - now;
+    if (window.timer.active) window.timer.tick();
+  },
+  // A message can't come from the future: then this device's clock stood still (asleep)
+  checkClock(at) {
+    if (this.offset !== null && at <= this.serverNow() + 1 && this.serverNow() - at < 5000) return;
+    this.offset = at - performance.now();
+    this.quickest = Infinity;
+    this.askClock(3);
+  },
+  // A piece is picked up: wakes the game on the server, so it is ready when the move comes
+  warm() { if (performance.now() - this.askedAt > 5000) this.askClock(); },
+
   // --- The game ---
   line: null,
 
@@ -271,11 +304,15 @@ window.multi = {
         onOpen: () => {
           this.offline = false;
           this.waitingToSend.splice(0).forEach(m => line.send(m));
+          this.quickest = Infinity;
+          this.askClock(5);
           line.fresh = true;
         },
         onMessage: m => {
           if (line !== this.line) return;
+          if (m.t === 'clock') { this.onClock(m); return; }
           if (m.t === 'game') {
+            this.checkClock(m.at);
             this.watchAway(m);
             const resend = line.fresh && this.pendingMove;
             line.fresh = false;
@@ -307,7 +344,9 @@ window.multi = {
   },
   flushMove() {
     const p = this.pendingMove;
-    if (p && p.ready && this.line) this.line.send({ t: 'move', n: p.n, m: p.m });   // offline: sent again on reconnect
+    if (!p || !p.ready || !this.line) return;
+    p.at = p.at || Math.round(this.serverNow());
+    this.line.send({ t: 'move', n: p.n, m: p.m, at: p.at });   // offline: sent again on reconnect
   },
 
   // Counts down while the opponent is away; the server decides if they are really gone
@@ -327,6 +366,7 @@ window.multi = {
 
   leaveLine() {
     clearInterval(this.awayTimer);
+    clearTimeout(this.clockTimer);
     this.disconnectTimeRemaining = null;
     this.offline = false;
     this.pendingMove = null;

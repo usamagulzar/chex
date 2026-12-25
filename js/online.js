@@ -35,7 +35,8 @@ Object.assign(window.app, {
       const queens = /\[HiddenQueens [^\]]*\]/.exec(m.pgn || '')?.[0] || '';
       if (m.fog) this.showFogGame(m, moved && !first);
       else if (first || wasDrafting || m.no || queens !== this.queensKnown || pgnMoves(m.pgn).join(' ') !== moveHistory.map(x => x.san).join(' ')) {
-        this.onRemoteMove(m.pgn, moved && !first);
+        const inStep = !first && !wasDrafting && !m.no && queens === this.queensKnown;
+        if (!inStep || !this.playRemoteMove(m)) this.onRemoteMove(m.pgn, moved && !first);
         this.queensKnown = queens;
       }
       window.variants.allowedDiceTypes = m.dice || [];
@@ -52,6 +53,21 @@ Object.assign(window.app, {
     this.saveSessionState();
     this.renderAll();
     if (moved) this.runPremove();
+  },
+
+  // The opponent's move on my board as it is: much faster than reading the whole game again.
+  // Returns false if it doesn't fit; then the whole game is read.
+  playRemoteMove(m) {
+    const mv = m.last, sans = pgnMoves(m.pgn);
+    if (!mv || mv.powers || liveState || viewIndex !== moveHistory.length || turn === multi.myColor || sans.length !== moveHistory.length + 1) return false;
+    if (!moveHistory.every((x, i) => x.san === sans[i])) return false;
+    const at = s => [8 - Number(s[1]), s.charCodeAt(0) - 97], [r, c] = at(mv.from), [tr, tc] = at(mv.to);
+    const flags = legalMovesForPiece(r, c, board, enPassantSquare, castling, true).find(f => f.r === tr && f.c === tc && !!f.castle === mv.castle);
+    if (!flags || board[r][c].color !== turn) return false;
+    window.variants.allowedDiceTypes = mv.dice || [];
+    if (this.undoPending) this.resetUndoButton();
+    this.execMoveDirect(r, c, tr, tc, flags, mv.promo);
+    return moveHistory[moveHistory.length - 1].san === sans[sans.length - 1];
   },
 
   beginOnlineGame(m) {
@@ -109,9 +125,10 @@ Object.assign(window.app, {
   showServerClock(m) {
     const { timer } = window;
     if (!m.time || !timer.enabled) return;
+    timer.stop();
     timer.whiteTime = m.time.w;
     timer.blackTime = m.time.b;
-    if (m.side && !window.pendingPowerSelection) timer.start(m.side); else timer.stop();
+    if (m.side && !window.pendingPowerSelection) timer.start(m.side, m.at);   // counted from when the server wrote it
     timer.render();
   },
 

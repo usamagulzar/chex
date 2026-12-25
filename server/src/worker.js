@@ -1,6 +1,7 @@
 // Chex on Cloudflare. The site's own files are served without running this;
 // only /api/* comes here.
 import { claimName, loginWithGoogle, makePass, newGuest, readPass } from './login.js';
+import { measureNear, nearTable } from './near.js';
 import { deleteGame, readHistory, starGame, uploadGames } from './store.js';
 export { Game } from './game.js';
 export { Lobby } from './lobby.js';
@@ -16,8 +17,8 @@ async function body(request) {
 }
 
 export default {
-  async fetch(request, env) {
-    try { return await handle(request, env); }
+  async fetch(request, env, ctx) {
+    try { return await handle(request, env, ctx); }
     catch (err) {
       console.error(err.stack || err);
       return json({ error: 'server' }, 500);
@@ -25,7 +26,7 @@ export default {
   }
 };
 
-async function handle(request, env) {
+async function handle(request, env, ctx) {
   const url = new URL(request.url), path = url.pathname.slice('/api/'.length), { method } = request;
   if (!url.pathname.startsWith('/api/')) return new Response('Not found', { status: 404 });
   // Only our own pages may talk to the server
@@ -41,6 +42,10 @@ async function handle(request, env) {
     headers.set('X-Uid', me.uid);
     headers.set('X-Name', me.name);
     let target = null;
+    if (path === 'lobby') {
+      const near = await nearTable(env, request.cf?.colo).catch(() => null);
+      headers.set('X-Near', JSON.stringify(near?.ms || null));
+    }
     if (path === 'lobby') target = env.LOBBY.get(env.LOBBY.idFromName('lobby'), { locationHint: env.REGION });
     const game = path.match(/^game\/([a-z0-5]{20})$/);
     if (game) target = env.GAME.get(env.GAME.idFromName(game[1]));
@@ -54,6 +59,7 @@ async function handle(request, env) {
 
   if (path === 'session' && method === 'POST') {
     const { pass, idToken } = await body(request);
+    ctx.waitUntil(measureNear(env, request.cf?.colo).catch(err => console.warn('measuring failed:', err.message)));
     let me;
     if (idToken) {
       me = await loginWithGoogle(env, idToken);

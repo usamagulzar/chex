@@ -4,6 +4,7 @@
 import { DurableObject } from 'cloudflare:workers';
 import { cleanClock, cleanVariants } from './match.js';
 import { nameOwner } from './store.js';
+import { bestRegion } from './near.js';
 import { isGuestName } from './guests.js';
 import { accept, close, keepAlive, parse, send } from './sockets.js';
 
@@ -21,7 +22,7 @@ export class Lobby extends DurableObject {
 
   fetch(request) {
     const uid = request.headers.get('X-Uid'), name = request.headers.get('X-Name');
-    const response = accept(this.ctx, ['u:' + uid, 'n:' + name.toLowerCase()], { uid, name });
+    const response = accept(this.ctx, ['u:' + uid, 'n:' + name.toLowerCase()], { uid, name, near: JSON.parse(request.headers.get('X-Near') || 'null') });
     return response;
   }
 
@@ -156,7 +157,8 @@ export class Lobby extends DurableObject {
     const players = color === 'w' ? { w: who(host), b: who(guest) } : { b: who(host), w: who(guest) };
     if (players.w.uid === players.b.uid) return { error: 'self' };
     const id = newId(20);
-    await this.env.GAME.get(this.env.GAME.idFromName(id), { locationHint: this.env.REGION }).create({ id, players, variants, clock });
+    const region = bestRegion(this.me(host).near, this.me(guest).near, this.env.REGION);
+    await this.env.GAME.get(this.env.GAME.idFromName(id), { locationHint: region }).create({ id, players, variants, clock });
     // Neither of them is waiting for anything else any more
     for (const ws of [host, guest]) { this.withdraw(ws); send(ws, { t: 'start', id }); }
     return { game: id };

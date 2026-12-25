@@ -320,7 +320,7 @@ html[data-theme^="light"] .p-clock.clock-active { background: #1a1d22; color: #f
 .sq.premove { background-image: linear-gradient(rgba(226, 84, 62, 0.62), rgba(226, 84, 62, 0.62)); }
 .sq.chk { background-image: radial-gradient(circle, rgba(235, 40, 30, 0.95) 0%, rgba(235, 40, 30, 0.6) 45%, rgba(235, 40, 30, 0) 74%); }
 .sq.dov { box-shadow: inset 0 0 0 calc(var(--sq) * 0.055) rgba(255, 255, 255, 0.85); }
-.sq[data-kbd] { box-shadow: inset 0 0 0 4px #16181c, inset 0 0 0 6px #fff; }
+.sq[data-kbd] { box-shadow: inset 0 0 0 3px var(--accent-fill), inset 0 0 0 4.5px rgba(255, 255, 255, 0.9); }
 
 .sq.mhint, .sq.chint { cursor: pointer; }
 .sq.mhint::after {

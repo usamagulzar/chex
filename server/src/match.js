@@ -14,6 +14,7 @@ const DRAFT_BUDGET = 39;
 const DRAFT_COST = { P: 1, N: 3, B: 3, R: 5, Q: 9, K: 0 };
 
 export const LAG_GRACE_MS = 500;     // a move already on its way when the clock hits zero still counts
+export const LAG_CREDIT_MS = 200;    // at most this much of a move's way here is not taken off the clock
 export const LEFT_AFTER_MS = 90000;  // a player gone this long can be declared to have left
 
 // Keeps only what a game may be set up with. Returns null if it makes no sense.
@@ -96,19 +97,26 @@ export class Match {
     if (s.queens) rules.markHiddenQueens(s.queens);
     this.noteFog();
     for (const code of s.moves) {
-      const { from, to, castle, promo, powers, dice } = decode(code);
-      const flags = rules.allLegalMoves(rules.turn, rules.realBoard, rules.enPassantSquare, rules.castling, true)
-        .find(m => same(m, from, to) && !!m.flags.castle === castle).flags;
-      this.apply(from, to, flags, promo, powers, dice);
+      const { from, to, castle, promo, powers, dice, san } = decode(code);
+      const flags = this.findMove(from, to, castle, true);
+      this.apply(from, to, flags, promo, powers, dice, san);
     }
     rules.variants.allowedDiceTypes = [...s.dice];
     rules.variants.brainSuggestedPiece = s.brain;
   }
 
+  // The legal move of this piece, or undefined
+  findMove(from, to, castle, ignoreDice = false) {
+    const { rules } = this;
+    return rules.legalMovesForPiece(from.r, from.c, rules.realBoard, rules.enPassantSquare, rules.castling, ignoreDice)
+      .find(m => m.r === to.r && m.c === to.c && !!m.castle === !!castle);
+  }
+
   // --- Moves ---
+  // sentAt: when the player made it, in server time as far as their browser knows
   // move: { from: 'e2', to: 'e4', castle?: true, promo?: 'Q', powers?: ['Q','N'] }
   // Returns null, or why it was refused.
-  play(color, move, ply, now) {
+  play(color, move, ply, now, sentAt = now) {
     const { rules, s } = this;
     if (s.result) return 'over';
     if (!this.started) return 'draft';
@@ -118,16 +126,15 @@ export class Match {
     if (this.flagFallen(now, LAG_GRACE_MS)) { this.endOnTime(color); return 'time'; }
 
     const from = sq(move.from), to = sq(move.to), board = rules.realBoard;
-    const legal = rules.allLegalMoves(color, board, rules.enPassantSquare, rules.castling)
-      .find(m => same(m, from, to) && !!m.flags.castle === !!move.castle);
-    if (!legal) return 'illegal';
+    const flags = board[from.r][from.c]?.color === color && this.findMove(from, to, move.castle);
+    if (!flags) return 'illegal';
 
-    const needsPromo = !legal.flags.hq && this.needsPromotion(from, to);
+    const needsPromo = !flags.hq && this.needsPromotion(from, to);
     if (needsPromo && !['Q', 'R', 'B', 'N', ...(s.variants.grasshopperEnabled ? ['G'] : [])].includes(move.promo)) return 'promotion missing';
     const promo = needsPromo ? move.promo : null;
 
     // Identity Theft (append): a piece keeps at most two powers, chosen by the player
-    const types = rules.applyMv(board, from, to, legal.flags, promo)[to.r][to.c].types;
+    const types = rules.applyMv(board, from, to, flags, promo)[to.r][to.c].types;
     let powers = null;
     if (types.length > 2 && board[to.r][to.c]?.type !== 'K') {   // taking the king ends the game anyway
       powers = Array.isArray(move.powers) ? [...new Set(move.powers)] : [];
@@ -136,12 +143,14 @@ export class Match {
     }
 
     if (this.timed) {
-      s.time[color] = Math.max(0, s.time[color] - (now - s.since)) + s.clock[color + 'Inc'] * 1000;
+      const way = Math.min(LAG_CREDIT_MS, Math.max(0, now - (Number(sentAt) || now)));
+      const used = Math.max(0, now - s.since - way);
+      s.time[color] = Math.max(0, s.time[color] - used) + s.clock[color + 'Inc'] * 1000;
     }
     s.since = now;
     const dice = s.variants.diceChessEnabled ? [...s.dice] : null;
-    const cap = this.apply(from, to, legal.flags, promo, powers, dice);
-    s.moves.push(encode({ from: move.from, to: move.to, castle: !!legal.flags.castle, promo, powers, dice }));
+    const cap = this.apply(from, to, flags, promo, powers, dice);
+    s.moves.push(encode({ from: move.from, to: move.to, castle: !!flags.castle, promo, powers, dice, san: this.san.at(-1).san }));
     s.offer = null;
     if (!this.finishIfOver(cap)) this.newTurn();
     this.touch();
@@ -158,7 +167,8 @@ export class Match {
   }
 
   // Puts a move known to be legal on the board; the same bookkeeping as execMoveDirect in app.js
-  apply(from, to, flags, promo, powers, dice) {
+  // `known`: its notation, when a saved game is set up again
+  apply(from, to, flags, promo, powers, dice, known) {
     const { rules } = this, v = rules.variants;
     const color = rules.turn, before = rules.cloneBoard(rules.realBoard);
     const piece = before[from.r][from.c];
@@ -179,6 +189,12 @@ export class Match {
 
     const moved = rules.realBoard[to.r][to.c];
     const fog = v.fogOfWarEnabled;
+    if (known) {
+      if (powers) { moved.types = [...powers]; moved.type = powers[0]; }
+      this.san.push({ san: known, turn: color, cap: cap ? { color: cap.color, type: cap.type } : null, dice, powers });
+      this.noteFog();
+      return cap;
+    }
     const replies = rules.allLegalMoves(rules.turn, rules.realBoard, rules.enPassantSquare, rules.castling, true).length;
     const check = !fog && rules.inCheck(rules.turn, rules.realBoard);
     let san = rules.moveToSAN(from, to, piece, cap, flags, before, replies === 0 && check, check, promo, ep, cast);
@@ -409,7 +425,7 @@ export class Match {
   view(color, now) {
     const s = this.s;
     const out = {
-      v: s.v, n: s.moves.length, started: this.started,
+      v: s.v, n: s.moves.length, at: now, started: this.started,
       dice: s.dice, brain: s.brain, offer: s.offer, result: s.result,
       locked: { w: !!s.draft.w, b: !!s.draft.b },
       myArmy: this.started ? null : s.draft[color]
@@ -420,7 +436,10 @@ export class Match {
     }
     // In Fog of War a player gets only what they can see, until the game is over
     if (s.variants.fogOfWarEnabled && this.started && !s.result) out.fog = this.fogView(color);
-    else out.pgn = this.pgn(color);
+    else {
+      out.pgn = this.pgn(color);
+      if (s.moves.length) out.last = lastMove(s.moves.at(-1));
+    }
     if (s.queens && !this.started) {
       out.setup = s.setup;
       out.locked = { w: !!s.queens.w, b: !!s.queens.b };
@@ -463,18 +482,21 @@ export class Match {
 }
 
 // --- Helpers ---
-const same = (m, from, to) => m.from.r === from.r && m.from.c === from.c && m.to.r === to.r && m.to.c === to.c;
-
-// "e7e8" + "o" for castling | promotion | powers | dice
-function encode({ from, to, castle, promo, powers, dice }) {
-  return [from + to + (castle ? 'o' : ''), promo || '', (powers || []).join(''), dice ? dice.join('') : '-'].join('|');
+// "e7e8" + "o" for castling | promotion | powers | dice | notation
+function encode({ from, to, castle, promo, powers, dice, san }) {
+  return [from + to + (castle ? 'o' : ''), promo || '', (powers || []).join(''), dice ? dice.join('') : '-', san].join('|');
 }
 function decode(code) {
-  const [mv, promo, powers, dice] = code.split('|');
+  const [mv, promo, powers, dice, san] = code.split('|');
   return {
     from: sq(mv.slice(0, 2)), to: sq(mv.slice(2, 4)), castle: mv[4] === 'o', promo: promo || null,
-    powers: powers ? powers.split('') : null, dice: dice === '-' ? null : dice.split('')
+    powers: powers ? powers.split('') : null, dice: dice === '-' ? null : dice.split(''), san
   };
+}
+// The same for the players
+function lastMove(code) {
+  const { castle, promo, powers, dice } = decode(code);
+  return { from: code.slice(0, 2), to: code.slice(2, 4), castle, promo, powers, dice };
 }
 
 function validDraft(color, fen) {

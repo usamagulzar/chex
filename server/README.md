@@ -9,6 +9,7 @@ Worker (`wrangler.jsonc` in the root).
 | `src/lobby.js` | One object for the whole site: challenges, invite links, the daily limit |
 | `src/game.js` | One object per game: connections, saving, sending each player what they may see |
 | `src/match.js` | The game itself: moves, clocks, dice, fog, draft, undo, results. Plain JavaScript, no Cloudflare |
+| `src/near.js` | Measures which region is quickest from where, so a game starts near both players |
 | `src/login.js` | Guest passes, Google sign-in check, usernames |
 | `src/store.js` | The D1 database: accounts, finished games, histories. Tables are made on first use |
 | `build-rules.mjs` | Wraps `js/engine.js` and `js/variants.js`, so browser and server play by the same rules |
