@@ -143,18 +143,24 @@ window.multi = {
   },
 
   async sendChallenge(targetUser, variants, colorReq, clockConfig) {
-    if (!targetUser) return;
+    // Returns nothing when the challenge is out, or a message saying why it isn't
+    if (!targetUser) return 'Please enter a username to challenge.';
     if (window.auth && typeof window.auth.ensureAnonymousAuth === 'function') {
       await window.auth.ensureAnonymousAuth();
     }
+    this.cancelPendingChallenge();
+    const seq = this._challengeSeq = (this._challengeSeq || 0) + 1;
     const senderUid = (window.auth && window.auth.googleUID) || (auth.currentUser && auth.currentUser.uid) || null;
     if (!senderUid) {
       console.warn('Cannot send challenge before Firebase auth is ready.');
-      return;
+      return "Couldn't connect to the game server. Check your connection and try again.";
     }
     const targetLower = targetUser.trim().toLowerCase();
+    const noSuchPlayer = `No player called "${targetUser.trim()}". Check the spelling.`;
+    if (!/^[a-z0-9_.]{6,20}$/.test(targetLower)) return noSuchPlayer;
     const targetSnap = await db.collection('usernames').doc(targetLower).get();
     const targetUid = targetSnap.exists && targetSnap.data() ? targetSnap.data().uid : null;
+    if (!targetSnap.exists && !isGuestName(targetLower)) return noSuchPlayer;
 
     this.lastMatchVariants = variants;
     this.lastClockConfig = clockConfig;
@@ -174,6 +180,12 @@ window.multi = {
       createdAt: firebase.firestore.FieldValue.serverTimestamp()
     });
     
+    if (seq !== this._challengeSeq) {
+      // Accepted someone else's challenge, or left, while this one was being sent
+      challengeRef.delete().catch(()=>{});
+      return;
+    }
+
     this.gameId = challengeId;
     this.isHost = true;
     this.opponentId = targetLower;
@@ -181,26 +193,28 @@ window.multi = {
     this.lastProcessedMoveTime = null;
     this.lastSignalTimestamp = 0;
     
+    let answered = false;
     // Auto-expire challenge in 30 seconds
     if (this.challengeTimeout) clearTimeout(this.challengeTimeout);
     this.challengeTimeout = setTimeout(() => {
       challengeRef.get().then(doc => {
+        if (this.gameId !== challengeId || answered) return;
         if (doc.exists && doc.data().status === 'pending') {
           console.log("Challenge expired. Deleting...");
           this.unsubActiveChallenge();
           challengeRef.delete().catch(()=>{});
           this.gameId = null;
           if (window.app && window.app.onChallengeDeclined) {
-            window.app.onChallengeDeclined();
+            window.app.onChallengeDeclined('No answer to your challenge. They may be offline.');
           }
         }
       });
     }, 30000);
     
-    if (this.unsubActiveChallenge) this.unsubActiveChallenge();
-    this.unsubActiveChallenge = challengeRef.onSnapshot((doc) => {
-      if (!doc.exists) return;
+    const onAnswer = (doc) => {
+      if (answered || !doc.exists || this.gameId !== challengeId) return;
       const data = doc.data();
+      if (data.status !== 'pending') answered = true;
       if (data.status === 'accepted') {
         if (this.challengeTimeout) clearTimeout(this.challengeTimeout);
         this.unsubActiveChallenge();
@@ -243,6 +257,8 @@ window.multi = {
         if (data.clockConfig && data.clockConfig.wTime) {
           initialPayload.time_w = data.clockConfig.wTime * 1000;
           initialPayload.time_b = data.clockConfig.bTime * 1000;
+          // White's clock runs from the moment the game exists (a draft comes first)
+          if (!data.variants.draftEnabled) initialPayload.activeSide = 'w';
         }
         // Listen only once the game exists on the server: a listener that reaches
         // Firebase first is refused by the read rules and silently goes dead.
@@ -271,8 +287,29 @@ window.multi = {
           window.app.onChallengeDeclined();
         }
       }
-    });
+    };
+    const stopListening = challengeRef.onSnapshot(onAnswer, err => console.warn('[chex sync] challenge listener failed', err));
+    // The live listener can stay silent on a bad connection, which left the sender
+    // waiting for ever on an accepted challenge. So also ask every few seconds.
+    // It has to be a query: reading the document itself would just return what the
+    // silent listener last saw.
+    const askServer = () => db.collection('challenges').where('sender', '==', this.peerId)
+      .get({ source: 'server' })
+      .then(snap => snap.docs.filter(d => d.id === challengeId).forEach(onAnswer));
+    const poll = setInterval(() => askServer().catch(() => {}), 2500);
+    this.unsubActiveChallenge = () => { clearInterval(poll); stopListening(); };
+    this.cancelPendingChallenge = () => {
+      this.cancelPendingChallenge = () => {};
+      if (answered) return;
+      answered = true;
+      clearTimeout(this.challengeTimeout);
+      this.unsubActiveChallenge();
+      challengeRef.delete().catch(()=>{});
+    };
   },
+
+  // Withdraws my challenge if it is still unanswered (set by sendChallenge)
+  cancelPendingChallenge() {},
 
   async acceptChallenge(challengeId, _isRetry = false) {
     if (window.auth && typeof window.auth.ensureAnonymousAuth === 'function') {
@@ -292,6 +329,8 @@ window.multi = {
       return false;
     }
 
+    this._challengeSeq = (this._challengeSeq || 0) + 1;
+    this.cancelPendingChallenge();
     this.gameId = challengeId;
     this.isHost = false;
     this.lastProcessedPgn = '';
@@ -354,7 +393,8 @@ window.multi = {
     } catch (err) {
       console.error('Failed to accept challenge:', err);
       this.gameId = null;
-      return false;
+      // Withdrawn or expired: the rules refuse an update to a document that isn't there
+      return ['not-found', 'permission-denied'].includes(err.code) ? 'gone' : false;
     }
   },
 
@@ -522,21 +562,21 @@ if (data.currentDice !== undefined && window.variants && window.variants.diceChe
 
       // 4. Authoritative Server Timestamp Delta Clock Sync
       if (data.lastMoveTime) {
-        const isGameStart = (window.moveHistory && window.moveHistory.length === 0);
-        if (this.lastProcessedMoveTime === null || isGameStart) {
+        if (this.lastProcessedMoveTime === null) {
           this.lastProcessedMoveTime = data.lastMoveTime;
           if (window.timer && window.timer.enabled) {
             if (data.time_w !== undefined) window.timer.whiteTime = data.time_w;
             if (data.time_b !== undefined) window.timer.blackTime = data.time_b;
             window.timer.render();
           }
-          if (data.activeSide === this.myColor && window.timer && window.timer.enabled && window.timer.active) {
+          // Joining a running game (after a refresh): take off the time used since the last move
+          if (data.activeSide && window.timer && window.timer.enabled && window.timer.active) {
             rtdb.ref(".info/serverTimeOffset").once("value", (offsetSnap) => {
               const offset = offsetSnap.val() || 0;
               const estimatedServerNow = Date.now() + offset;
               const elapsedSinceLastMove = estimatedServerNow - data.lastMoveTime;
               if (elapsedSinceLastMove > 0) {
-                if (this.myColor === 'w') {
+                if (data.activeSide === 'w') {
                   window.timer.whiteTime = Math.max(0, window.timer.whiteTime - elapsedSinceLastMove);
                 } else {
                   window.timer.blackTime = Math.max(0, window.timer.blackTime - elapsedSinceLastMove);
@@ -547,15 +587,14 @@ if (data.currentDice !== undefined && window.variants && window.variants.diceChe
             });
           }
         } else if (data.lastMoveTime > this.lastProcessedMoveTime) {
-          const elapsed = data.lastMoveTime - this.lastProcessedMoveTime;
           this.lastProcessedMoveTime = data.lastMoveTime;
 
-          if (data.activeSide === this.myColor) {
-            if (window.timer && window.timer.enabled) {
-			  window.timer[oppColor === 'w' ? 'whiteTime' : 'blackTime'] = data[`time_${oppColor}`];
-              window.timer.switchTurn(this.myColor);
-              window.timer.lastTick = Date.now();
-            }
+          // The opponent moved: their clock value already includes their increment
+          if (data.activeSide === this.myColor && turn === this.myColor && !over && window.timer && window.timer.enabled) {
+            const oppTime = data[`time_${oppColor}`];
+            if (typeof oppTime === 'number') window.timer[oppColor === 'w' ? 'whiteTime' : 'blackTime'] = oppTime;
+            window.timer.start(this.myColor);
+            window.timer.render();
           }
         }
       }
@@ -622,7 +661,7 @@ if (data.currentDice !== undefined && window.variants && window.variants.diceChe
       const myTime = this.myColor === 'w' ? window.timer.whiteTime : window.timer.blackTime;
       rtdb.ref('games/' + this.gameId).update({
         pgn: newPgn,
-        activeSide: this.myColor === 'w' ? 'b' : 'w',
+        activeSide: turn,
         lastMoveTime: firebase.database.ServerValue.TIMESTAMP,
         [`time_${this.myColor}`]: myTime,
 		currentDice: null
@@ -682,6 +721,8 @@ detachListeners() {
 
 // Full teardown... used when actually leaving the game (goToMenu).
 cleanupGame() {
+  this._challengeSeq = (this._challengeSeq || 0) + 1;
+  this.cancelPendingChallenge();
   this.detachListeners();
   this.active = false;
   this.gameId = null;

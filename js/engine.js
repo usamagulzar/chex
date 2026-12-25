@@ -667,6 +667,7 @@ function importFen(fenStr, silent = false) {
     }
 
     selectedSquare = null; legal = []; realMoveHistory = []; boardHistory = []; lastMove = null; over = false;
+    viewIndex = 0; liveState = null;
     if (window.app && window.app.hideResultBanner) window.app.hideResultBanner();
     if (window.app && window.app.renderAll) window.app.renderAll();
     return true;
