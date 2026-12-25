@@ -82,7 +82,7 @@ const mv = (g, s, n) => { const p = g.wait(m => m.t === 'game'); g.send({ t: 'mo
 try {
   console.log('Login');
   const A = await guest(), B = await guest(), C = await guest();
-  ok('guest names', /^Chex[A-Z]{6}$/.test(A.name) && A.name !== B.name);
+  ok('guest names', /^[A-Z][a-z]+\d+$/.test(A.name) && A.name !== B.name);
   ok('a pass is kept', (await post('session', { pass: A.pass })).name === A.name);
   const evil = b({ u: 'someone', n: 'Magnus', x: Date.now() * 2 }) + '.' + A.pass.split('.')[1];
   ok('a made-up pass is refused', await open('lobby', evil).ready.then(() => false, () => true) && (await post('session', { pass: evil })).name !== 'Magnus');
@@ -100,7 +100,7 @@ try {
   ok('name taken here', (await claim('purana_' + run)).error?.includes('taken'));
   oldUsers['ghost' + run] = 'Ghost_' + run;
   ok('name taken on the old server', (await claim('ghost_' + run)).error?.includes('taken'));
-  ok('guest-like name', !!(await claim('chexabcdef')).error && !!(await claim('Guest12345')).error && !!(await claim('a b c d e')).error);
+  ok('guest-like name', !!(await claim('chexabcdef')).error && !!(await claim('Guest12345')).error && !!(await claim('knight99')).error && !!(await claim('a b c d e')).error);
   ok('guest cannot claim', !!(await claim('Whatever1', A)).error);
   const named = await claim('Naya_' + run);
   ok('claim', named.name === 'Naya_' + run && named.pass, named);

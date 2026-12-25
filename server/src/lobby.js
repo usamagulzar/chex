@@ -4,7 +4,7 @@
 import { DurableObject } from 'cloudflare:workers';
 import { cleanClock, cleanVariants } from './match.js';
 import { nameOwner } from './store.js';
-import { isGuestName } from './login.js';
+import { isGuestName } from './guests.js';
 import { accept, close, keepAlive, parse, send } from './sockets.js';
 
 const DAY = 86400000;
@@ -47,7 +47,7 @@ export class Lobby extends DurableObject {
   // --- Challenges ---
   async challenge(ws, msg) {
     const me = this.me(ws), to = String(msg.to || '').trim().toLowerCase();
-    if (!/^[a-z0-9_.]{6,20}$/.test(to)) return { error: 'unknown' };
+    if (!/^[a-z0-9_.]{4,20}$/.test(to)) return { error: 'unknown' };
     if (to === me.name.toLowerCase()) return { error: 'self' };
     this.withdraw(ws);
     const targets = this.open('n:' + to);

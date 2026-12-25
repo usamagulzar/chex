@@ -60,7 +60,7 @@ async function handle(request, env) {
       if (!me) return json({ error: 'login' }, 401);
     } else {
       me = await readPass(env, pass);
-      if (!me?.guest) me = newGuest();
+      if (!me?.guest) me = await newGuest(env);
     }
     return json({ pass: await makePass(env, me), uid: me.uid, name: me.name, guest: me.guest });
   }

@@ -11,7 +11,7 @@ const firebaseConfig = {
 const FIREBASE_SDK = 'https://www.gstatic.com/firebasejs/10.9.0/';
 const PASS_KEY = 'chex_pass';
 
-// Guest names are "Chex" + 6 letters; "Guest..." is what older versions used
+// Guest names of older versions (the server now gives out names like Knight7)
 function isGuestName(name) {
   return typeof name === 'string' && /^(chex[a-z]{6}|guest[a-z0-9]{0,15})$/i.test(name);
 }
@@ -25,6 +25,8 @@ window.auth = {
 
   init() {
     try { this.use(JSON.parse(localStorage.getItem(PASS_KEY)), false); } catch (e) {}
+    // A guest with an old-style name gets a new one, unless a game is waiting to be resumed
+    if (this.pass && !this.isAuthenticated && isGuestName(this.username) && !sessionStorage.getItem('chessology_session')) this.becomeGuest();
     const oldName = localStorage.getItem('chessology_username');
     localStorage.removeItem('chessology_username');
     if (!this.pass) this.username = 'Guest';

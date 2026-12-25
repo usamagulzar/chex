@@ -129,5 +129,12 @@ console.log('Undo, draw, results');
   const l = game(); line(l, 'e2e4 e7e5'); l.s.gone.b = T; ok('left', l.claimLeft('w', T + 90000) === null && l.s.result.winner === 'w');
 }
 ok('odd settings are cleaned', cleanClock({ wTime: 'x', bTime: 60 }).wTime === 60 && cleanVariants({ fogOfWarEnabled: 'yes', evil: 1 }).fogOfWarEnabled === false && cleanVariants(null) !== null);
+{
+  const { guestName, isGuestName } = await import('../src/guests.js');
+  const names = Array.from({ length: 20000 }, (_, i) => guestName(i));
+  ok('20,000 guests, no name twice', new Set(names.map(n => n.toLowerCase())).size === 20000 && names.every(isGuestName));
+  ok('names fit', names.every(n => n.length >= 4 && n.length <= 20));
+  console.log('Guests:', names.slice(0, 10).join(', '), '... the 20,000th:', names[19999]);
+}
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

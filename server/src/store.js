@@ -28,6 +28,20 @@ export function signingSecret(env) {
   return secret;
 }
 
+// Counts guests, 20 at a time, so that most guests cost no database write
+let guests = [];
+export async function nextGuest(env) {
+  if (!guests.length) {
+    const d = await db(env);
+    const [, { results }] = await d.batch([
+      d.prepare("INSERT OR IGNORE INTO settings VALUES ('guests', '0')"),
+      d.prepare("UPDATE settings SET v = CAST(CAST(v AS INTEGER) + 20 AS TEXT) WHERE k = 'guests' RETURNING CAST(v AS INTEGER) AS n")
+    ]);
+    for (let i = 1; i <= 20; i++) guests.push(results[0].n - i);
+  }
+  return guests.pop();
+}
+
 export async function getUser(env, uid) {
   return (await db(env)).prepare('SELECT * FROM users WHERE uid = ?').bind(uid).first();
 }

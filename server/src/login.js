@@ -1,6 +1,7 @@
 // Who is who. A guest gets a signed pass at once; a Google account gets one after its
 // Firebase login has been checked against Google's public keys.
-import { signingSecret, getUser, addUser, nameOwner } from './store.js';
+import { signingSecret, getUser, addUser, nameOwner, nextGuest } from './store.js';
+import { guestName, isGuestName } from './guests.js';
 
 const DAY = 86400000;
 const enc = new TextEncoder();
@@ -27,16 +28,11 @@ export async function readPass(env, pass) {
   } catch { return null; }
 }
 
-function randomLetters(n) {
-  let s = '';
-  while (s.length < n) {
-    const b = crypto.getRandomValues(new Uint8Array(1))[0];
-    if (b < 234) s += String.fromCharCode(65 + b % 26);
-  }
-  return s;
+export async function newGuest(env) {
+  let name;
+  do name = guestName(await nextGuest(env)); while (await nameOwner(env, name));   // an old account may have it
+  return { uid: 'g:' + crypto.randomUUID(), name, guest: true };
 }
-export const newGuest = () => ({ uid: 'g:' + crypto.randomUUID(), name: 'Chex' + randomLetters(6), guest: true });
-export const isGuestName = n => /^(chex[a-z]{6}|guest[a-z0-9]{1,15})$/i.test(n);
 
 // Checks a Firebase ID token and returns the account's id, or null
 let keys = null, keysAt = 0;
