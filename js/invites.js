@@ -6,8 +6,20 @@ Object.assign(window.app, {
     document.getElementById('waitText').textContent = text;
     document.getElementById('waitLink').hidden = !url;
     document.getElementById('inviteUrl').value = url;
+    document.getElementById('inviteQr').innerHTML = url ? this.qrSvg(url) : '';
     document.getElementById('shareInviteBtn').style.display = navigator.share ? '' : 'none';
     window.ui.showStep('stepChallengeWait');
+  },
+
+  // Drawn here (js/qrcode.js), so the link goes to nobody else
+  qrSvg(text) {
+    const qr = qrcode(0, 'M');
+    qr.addData(text);
+    qr.make();
+    const n = qr.getModuleCount();
+    let d = '';
+    for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) if (qr.isDark(y, x)) d += `M${x} ${y}h1v1h-1z`;
+    return `<svg viewBox="0 0 ${n} ${n}" shape-rendering="crispEdges" aria-hidden="true"><path d="${d}"/></svg>`;
   },
 
   // Back to the Online tab, if the waiting screen is up
@@ -57,7 +69,7 @@ Object.assign(window.app, {
 
   showInvite(invite) {
     this.showWaiting({
-      title: 'Send this link to a friend',
+      title: 'Scan or send the link',
       text: `${invite.summary}. The game starts when they join. Keep this page open.`,
       url: invite.url
     });

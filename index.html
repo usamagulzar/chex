@@ -252,6 +252,7 @@
       <div class="setup-step" id="stepChallengeWait" style="display:none">
         <div class="status-body wait-box">
           <div class="wait-spinner" aria-hidden="true"></div>
+          <div class="wait-qr" id="inviteQr" role="img" aria-label="QR code of the invite link"></div>
           <div><h2 class="wait-title" id="waitTitle"></h2><p class="wait-text" id="waitText"></p></div>
           <div class="wait-link" id="waitLink" hidden>
             <input type="text" class="text-input" id="inviteUrl" readonly aria-label="Invite link">
@@ -581,6 +582,7 @@
 <script src="js/hidden-queen.js"></script>
 <script src="js/rules.js"></script>
 <script src="js/online.js"></script>
+<script src="js/qrcode.js"></script>
 <script src="js/invites.js"></script>
 <script>
   (function () {

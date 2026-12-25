@@ -1,7 +1,7 @@
 // --- CHEX SERVICE WORKER ----------------------------------------------------
 // Bump this on every deploy that changes any cached file. Old caches are
 // purged automatically on activate, so this is the only version knob you need.
-const CACHE_VERSION = 'chex-v25';
+const CACHE_VERSION = 'chex-v26';
 const STATIC_CACHE = `${CACHE_VERSION}-static`;
 const RUNTIME_CACHE = `${CACHE_VERSION}-runtime`;
 
@@ -33,6 +33,7 @@ const PRECACHE_URLS = [
   'js/rules.js',
   'js/openings.js',
   'js/online.js',
+  'js/qrcode.js',
   'js/invites.js',
   'data/openings.json',
   'js/stockfish-18-lite-single.js',

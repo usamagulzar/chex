@@ -465,6 +465,11 @@ html[data-theme^="light"] .p-clock.clock-active { background: #1a1d22; color: #f
 .wait-box { padding-top: 40px; align-items: stretch; text-align: center; }
 .wait-spinner { width: 40px; height: 40px; margin: 0 auto; border-radius: 50%; border: 4px solid var(--panel3); border-top-color: var(--accent); animation: spin 1s linear infinite; }
 @keyframes spin { to { transform: rotate(360deg); } }
+/* always dark on white: many cameras can't read it the other way round */
+.wait-qr { width: 184px; margin: 0 auto; padding: 14px; background: #fff; border-radius: var(--r-md); box-shadow: 0 0 0 1px var(--border); }
+.wait-qr:empty { display: none; }
+.wait-box:has(.wait-qr:not(:empty)) { padding-top: 20px; }
+.wait-box:has(.wait-qr:not(:empty)) .wait-spinner { display: none; }
 .wait-title { font-size: 1.2rem; line-height: 1.3; margin-bottom: 4px; overflow-wrap: anywhere; }
 .wait-text { color: var(--dim); }
 .wait-link { display: flex; flex-direction: column; gap: 8px; }

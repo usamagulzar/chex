@@ -61,7 +61,7 @@ There is no build step, no bundler, and no framework. The entire client ships as
 | **Offline Play** | Local pass‑and‑play on a single device, with a dedicated offline fallback page and full asset caching via a Service Worker |
 | **Play the AI** | Twelve characters rated from 250 to full engine strength, each with its own style and openings, or any rating you set. Standard and Chess960 |
 | **Online Multiplayer** | Real‑time challenge → accept → play flow. A server on Cloudflare checks every move and keeps the clocks, with resign/draw offers, disconnect handling, and reconnect grace periods |
-| **Invite Links** | Send a friend a link and the game starts when they open it; no username needed |
+| **Invite Links** | Send a friend a link, or let them scan its QR code, and the game starts when they open it; no username needed |
 | **Premoves & Openings** | Queue your reply during the opponent's turn, and see the name of the opening as you play |
 | **Analysis** | Post‑game and live evaluation using an embedded Stockfish 18 (Lite) WebAssembly engine — evaluation bar, best‑move suggestions, move classification |
 | **Game History** | Full move list, PGN generation with variant tagging, and a review mode to step back through any completed or in‑progress game |
@@ -305,6 +305,7 @@ The server's tests are described in [`server/README.md`](server/README.md).
 ## ⚠️ Known Limits
 
 - In Hand and Brain, the hint comes from the mover's browser; the server only checks that the piece can move.
+- `js/qrcode.js` is Kazuhiko Arase's QR Code Generator (MIT).
 - Stockfish.js is GPLv3. If you publish this app, include its licence and an offer of source.
 
 ## 🗺 Roadmap
