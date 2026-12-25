@@ -42,13 +42,13 @@
   --shadow-pop: 0 18px 50px rgba(0, 0, 0, 0.5);
 
   /* layout: the board takes every pixel the bars and side panel leave over */
-  --topbar: 56px;
+  --pad: 16px;                 /* page margin above and below */
   --bar: 44px;
   --side: 392px;
   --gutter: 28px;              /* room for the evaluation bar, always reserved */
   --vh: 100vh;
   --fit: min(
-    calc((var(--vh) - var(--topbar) - 2 * var(--bar) - 28px) / 8),
+    calc((var(--vh) - 2 * var(--bar) - 2 * var(--pad)) / 8),
     calc((100vw - var(--side) - var(--gutter) - 72px) / 8),
     124px
   );
@@ -105,18 +105,17 @@ button { cursor: pointer; }
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 svg { display: block; flex-shrink: 0; }
 fieldset { border: 0; min-width: 0; }
-.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.sr-only { position: absolute; top: 0; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 
 /* =============================================================================
    Top bar
    ============================================================================= */
+/* On desktop it sits above the side panel, level with the top player's name */
 .topbar {
-  height: var(--topbar);
-  display: flex; align-items: center; justify-content: space-between; gap: 16px;
-  width: calc(var(--bsz) + var(--gutter) + var(--side) + 24px);
-  max-width: 100%;
-  margin: 0 auto;
-  padding-left: var(--gutter);
+  position: absolute; top: var(--pad);
+  left: calc(50% + (var(--bsz) + var(--gutter) + 24px - var(--side)) / 2);
+  width: var(--side); height: var(--bar);
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
 }
 .chex-logo { height: 34px; width: auto; color: var(--accent); }
 .auth-box { display: flex; align-items: center; gap: 8px; min-width: 0; }
@@ -143,13 +142,15 @@ fieldset { border: 0; min-width: 0; }
   gap: 24px;
   justify-content: center;
   align-items: start;
+  padding: var(--pad) 0;
 }
-.side { display: flex; flex-direction: column; gap: 10px; height: calc(var(--bsz) + 2 * var(--bar)); min-width: 0; }
+/* the panel's top and bottom edges match the board's exactly */
+.side { position: relative; margin-top: var(--bar); height: var(--bsz); display: flex; flex-direction: column; min-width: 0; }
 .side-main {
   flex: 1; min-height: 0;
   display: flex; flex-direction: column;
   background: var(--panel);
-  border-radius: var(--r-lg);
+  border-radius: var(--r-sm);
   overflow: hidden;
 }
 .left-panel { display: flex; flex-direction: column; min-height: 0; flex: 0 1 auto; overflow-y: auto; }
@@ -170,7 +171,7 @@ fieldset { border: 0; min-width: 0; }
 .in-setup-flow .hist-card:has(.hist-empty) .card-hd { display: none; }
 .in-setup-flow .right-panel:not(:has(.hist-empty)) { flex: 0 0 38%; }
 
-.dev-footer { display: none; gap: 8px; font-size: 0.78rem; color: var(--muted); }
+.dev-footer { display: none; position: absolute; top: 100%; left: 0; right: 0; height: var(--bar); align-items: center; gap: 8px; font-size: 0.78rem; color: var(--muted); }
 .dev-footer a { color: inherit; text-underline-offset: 3px; }
 .dev-footer a:hover { color: var(--text); }
 .in-setup-flow .dev-footer { display: flex; justify-content: center; }
@@ -600,7 +601,7 @@ html[data-theme^="light"] .toast { background: #1a1d22; color: #fff; }
 
 /* Short laptop windows: tighten the panel so setup fits without scrolling */
 @media (max-height: 780px) and (min-width: 861px) {
-  :root { --topbar: 48px; --bar: 42px; }
+  :root { --pad: 10px; --bar: 42px; }
   .status-body { padding: 14px 16px; gap: 12px; }
   .variant-tile { padding: 8px 10px; }
   .tab { height: 46px; }
@@ -610,11 +611,11 @@ html[data-theme^="light"] .toast { background: #1a1d22; color: #fff; }
 /* Phones and upright tablets: edge-to-edge board, panel underneath */
 @media (max-width: 860px) and (orientation: portrait), (max-width: 640px) {
   :root {
-    --topbar: 52px; --bar: 48px; --gutter: 0px; --side: 100%;
+    --pad: 0px; --bar: 48px; --gutter: 0px; --side: 100%;
     --fit: min(calc(100vw / 8), calc((var(--vh) - 300px) / 8));
     --sq: var(--fit);
   }
-  .topbar { width: 100%; padding: 0 8px 0 14px; }
+  .topbar { position: static; width: 100%; height: 52px; padding: 0 8px 0 14px; }
   .topbar .chex-logo { height: 30px; }
   .auth-user { max-width: 130px; }
   .game-wrap { grid-template-columns: minmax(0, 1fr); gap: 0; justify-items: center; }
@@ -622,7 +623,7 @@ html[data-theme^="light"] .toast { background: #1a1d22; color: #fff; }
   .board { border-radius: 0; }
   .player-bar { padding: 0 12px; }
   .eval-bar { display: none !important; }
-  .side { width: 100%; max-width: max(var(--bsz), 100%); height: auto; }
+  .side { width: 100%; height: auto; margin-top: 0; }
   .side-main { border-radius: 0; overflow: visible; }
   .left-panel { overflow: visible; }
   .right-panel, .in-setup-flow .right-panel:not(:has(.hist-empty)) { flex: none; }
@@ -632,7 +633,7 @@ html[data-theme^="light"] .toast { background: #1a1d22; color: #fff; }
   .hist-nav-btn { height: 46px; }
   .tool-btn { height: 44px; }
   .tabs { position: static; }
-  .dev-footer { padding: 10px 0 20px; }
+  .dev-footer { position: static; height: auto; padding: 10px 0 20px; }
   .in-setup-flow .side { order: -1; }
   .in-setup-flow .dev-footer { padding-bottom: 14px; }
   /* in a game the board is the header */
@@ -646,13 +647,14 @@ html[data-theme^="light"] .toast { background: #1a1d22; color: #fff; }
 
 /* Phones on their side: board fills the height, panel scrolls beside it */
 @media (max-height: 520px) and (orientation: landscape) {
-  :root { --topbar: 0px; --bar: 34px; --side: minmax(240px, 1fr); --gutter: 0px;
+  :root { --pad: 0px; --bar: 34px; --side: minmax(240px, 1fr); --gutter: 0px;
     --fit: min(calc((var(--vh) - 2 * var(--bar) - 4px) / 8), calc((100vw - 280px) / 8)); }
   /* the bar with settings and sign-in moves below the board */
   body { display: flex; flex-direction: column; }
-  .topbar { order: 1; width: 100%; height: 52px; padding: 0 14px; }
+  .topbar { position: static; order: 1; width: 100%; height: 52px; padding: 0 14px; }
   .game-wrap { gap: 12px; padding: 0 max(8px, env(safe-area-inset-left)); }
-  .side { height: calc(var(--vh) - 4px); overflow-y: auto; }
+  .side { height: calc(var(--vh) - 4px); margin-top: 0; overflow-y: auto; }
+  .dev-footer { position: static; height: auto; padding: 10px 0; }
   .side-main { overflow: visible; flex: none; }
   .left-panel { overflow: visible; }
   .right-panel, .in-setup-flow .right-panel:not(:has(.hist-empty)) { flex: none; }

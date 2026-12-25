@@ -228,6 +228,9 @@ if ((isEvalVisible || isBestMoveVisible) && window.analysis && !window.variants.
       editBoardBtn.style.opacity = isOnline ? '0.4' : '1';
       editBoardBtn.style.pointerEvents = isOnline ? 'none' : 'auto';
     }
+
+    // "From this position" only makes sense once the board differs from the start
+    if (this.gameState === 'setup' && window.ui) window.ui.syncStartFromPosBtn();
   },
 
   renderBoard() {
@@ -3544,7 +3547,7 @@ if (window.variants.handAndBrainEnabled && !window.variants.draftEnabled) {
     if (multi.active) {
       multi.cleanupGame();
     }
-    window.ui.showStep('stepMode');
+    window.ui.showStep('stepOfflineVariants');
   },
 
   handleTimeOut(color, isRemote = false) {

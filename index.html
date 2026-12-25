@@ -126,13 +126,13 @@
     <!-- Setup flow -->
     <section class="card" id="setupCard" aria-label="New game">
       <div class="tabs" id="modeTabBar" role="tablist" aria-label="Game mode">
-        <button class="tab active" id="modeTabOnlineBtn" role="tab" aria-selected="true"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M2 12h20M12 2a15 15 0 0 1 0 20 15 15 0 0 1 0-20"/></svg>Online</button>
-        <button class="tab" id="modeOfflineBtn" role="tab" aria-selected="false"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8M12 17v4"/></svg>Offline</button>
+        <button class="tab active" id="modeOfflineBtn" role="tab" aria-selected="true"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8M12 17v4"/></svg>Offline</button>
+        <button class="tab" id="modeTabOnlineBtn" role="tab" aria-selected="false"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="false"><circle cx="12" cy="12" r="10"/><path d="M2 12h20M12 2a15 15 0 0 1 0 20 15 15 0 0 1 0-20"/></svg>Online</button>
         <button class="tab" id="showGameHistoryBtn" role="tab" aria-selected="false"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></svg>History</button>
       </div>
 
       <!-- Online -->
-      <div class="setup-step" id="stepMode">
+      <div class="setup-step" id="stepMode" style="display:none">
         <div class="status-body">
           <div class="field">
             <label class="section-label" for="connIdInput">Challenge a friend</label>
@@ -154,7 +154,7 @@
       </div>
 
       <!-- Offline -->
-      <div class="setup-step" id="stepOfflineVariants" style="display:none">
+      <div class="setup-step" id="stepOfflineVariants">
         <div class="status-body">
           <div class="dlg-field">
             <div class="section-label">Time control</div>
