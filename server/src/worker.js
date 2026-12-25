@@ -1,8 +1,8 @@
 // Chex on Cloudflare. The site's own files are served without running this;
 // only /api/* comes here.
-import { claimName, loginWithGoogle, makePass, newGuest, readPass } from './login.js';
+import { claimName, guestStillNamed, loginWithGoogle, makePass, newGuest, readPass } from './login.js';
 import { measureNear, nearTable } from './near.js';
-import { deleteGame, readHistory, starGame, uploadGames } from './store.js';
+import { deleteGame, freeNumbers, readHistory, starGame, uploadGames } from './store.js';
 export { Game } from './game.js';
 export { Lobby } from './lobby.js';
 
@@ -26,6 +26,9 @@ export default {
   }
 };
 
+const lobby = env => env.LOBBY.get(env.LOBBY.idFromName('lobby'), { locationHint: env.REGION });
+const tidyNames = env => freeNumbers(env, uids => lobby(env).online(uids)).catch(err => console.warn('freeing names failed:', err.message));
+
 async function handle(request, env, ctx) {
   const url = new URL(request.url), path = url.pathname.slice('/api/'.length), { method } = request;
   if (!url.pathname.startsWith('/api/')) return new Response('Not found', { status: 404 });
@@ -43,10 +46,12 @@ async function handle(request, env, ctx) {
     headers.set('X-Name', me.name);
     let target = null;
     if (path === 'lobby') {
-      const near = await nearTable(env, request.cf?.colo).catch(() => null);
+      const [near, named] = await Promise.all([nearTable(env, request.cf?.colo).catch(() => null), !me.guest || guestStillNamed(env, me)]);
+      if (!named) return json({ error: 'login' }, 401);   // the page then asks for a new pass
+      if (me.guest) ctx.waitUntil(tidyNames(env));
       headers.set('X-Near', JSON.stringify(near?.ms || null));
     }
-    if (path === 'lobby') target = env.LOBBY.get(env.LOBBY.idFromName('lobby'), { locationHint: env.REGION });
+    if (path === 'lobby') target = lobby(env);
     const game = path.match(/^game\/([a-z0-5]{20})$/);
     if (game) target = env.GAME.get(env.GAME.idFromName(game[1]));
     return target ? target.fetch(new Request(request, { headers })) : json({ error: 'not found' }, 404);
@@ -66,7 +71,8 @@ async function handle(request, env, ctx) {
       if (!me) return json({ error: 'login' }, 401);
     } else {
       me = await readPass(env, pass);
-      if (!me?.guest) me = await newGuest(env);
+      if (!me?.guest || !await guestStillNamed(env, me)) me = await newGuest(env);
+      ctx.waitUntil(tidyNames(env));
     }
     return json({ pass: await makePass(env, me), uid: me.uid, name: me.name, guest: me.guest });
   }

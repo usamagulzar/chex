@@ -7,7 +7,9 @@ const SCHEMA = [
   // A game between two accounts is stored once here, and pointed to by both histories
   'CREATE TABLE IF NOT EXISTS games (id TEXT PRIMARY KEY, data TEXT) WITHOUT ROWID',
   // data is NULL for those shared games. One write per row: the key is also the order it is read in.
-  'CREATE TABLE IF NOT EXISTS history (uid TEXT, date INTEGER, id TEXT, starred INTEGER, color TEXT, data TEXT, PRIMARY KEY (uid, date, id)) WITHOUT ROWID'
+  'CREATE TABLE IF NOT EXISTS history (uid TEXT, date INTEGER, id TEXT, starred INTEGER, color TEXT, data TEXT, PRIMARY KEY (uid, date, id)) WITHOUT ROWID',
+  // Which guest holds which name (see guests.js), and until when
+  'CREATE TABLE IF NOT EXISTS guests (n INTEGER PRIMARY KEY, uid TEXT, since INTEGER, until INTEGER)'
 ];
 let ready = null;
 
@@ -33,13 +35,44 @@ export function signingSecret(env) {
   return secret;
 }
 
-// Counts guests: 0, 1, 2... One at a time, so that no name is skipped
-export async function nextGuest(env) {
-  const [, { results }] = await quick(env, d => d.batch([
-    d.prepare("INSERT OR IGNORE INTO settings VALUES ('guest-count', '0')"),
-    d.prepare("UPDATE settings SET v = CAST(CAST(v AS INTEGER) + 1 AS TEXT) WHERE k = 'guest-count' RETURNING CAST(v AS INTEGER) AS n")
-  ]));
-  return results[0].n - 1;
+// --- Guest names ---
+// Many visitors never come back, so a new guest's name is only lent for an hour. Coming back
+// later or playing online keeps it for 30 days, counted again from each visit.
+const HOUR = 3600000, KEEP = 30 * 24 * HOUR;
+
+// Lends the lowest free number to a new guest
+export async function lendNumber(env, uid) {
+  const now = Date.now();
+  const row = await quick(env, d => d.prepare(
+    `INSERT INTO guests SELECT MIN(c), ?, ?, ? FROM (SELECT 0 AS c UNION ALL SELECT n + 1 FROM guests)
+     WHERE c NOT IN (SELECT n FROM guests) RETURNING n`).bind(uid, now, now + HOUR).first());
+  return row.n;
+}
+// A guest is back: is the number still theirs? If nobody has it, they get it again.
+export async function holdNumber(env, uid, n) {
+  const now = Date.now();
+  const row = await quick(env, d => d.prepare('SELECT * FROM guests WHERE n = ?').bind(n).first());
+  if (row && row.uid !== uid) return false;
+  if (!row) {
+    const { meta } = await env.DB.prepare('INSERT OR IGNORE INTO guests VALUES (?, ?, ?, ?)').bind(n, uid, now, now + KEEP).run();
+    return meta.changes > 0;
+  }
+  // Written at most once a day, and not for the first visit's own connection
+  if (now - row.since > HOUR / 6 && row.until < now + KEEP - 24 * HOUR) await keepNumbers(env, [uid]);
+  return true;
+}
+export async function keepNumbers(env, uids, time = KEEP) {
+  if (uids.length) await env.DB.batch(uids.map(uid => env.DB.prepare('UPDATE guests SET until = ? WHERE uid = ?').bind(Date.now() + time, uid)));
+}
+// Takes back names whose time is up, except from guests who are on the site right now
+export async function freeNumbers(env, whoIsOnline) {
+  const now = Date.now();
+  const { results } = await quick(env, d => d.prepare('SELECT uid FROM guests WHERE until < ? LIMIT 90').bind(now).all());
+  if (!results.length) return;
+  const online = new Set(await whoIsOnline(results.map(r => r.uid)));
+  await keepNumbers(env, [...online], HOUR);
+  const gone = results.filter(r => !online.has(r.uid));
+  if (gone.length) await env.DB.batch(gone.map(r => env.DB.prepare('DELETE FROM guests WHERE uid = ? AND until < ?').bind(r.uid, now)));
 }
 
 export async function getUser(env, uid) {

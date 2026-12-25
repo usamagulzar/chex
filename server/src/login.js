@@ -1,7 +1,7 @@
 // Who is who. A guest gets a signed pass at once; a Google account gets one after its
 // Firebase login has been checked against Google's public keys.
-import { signingSecret, getUser, addUser, nextGuest } from './store.js';
-import { guestName, isGuestName } from './guests.js';
+import { signingSecret, getUser, addUser, holdNumber, lendNumber } from './store.js';
+import { guestName, guestNumber, isGuestName } from './guests.js';
 
 const DAY = 86400000;
 const enc = new TextEncoder();
@@ -31,7 +31,13 @@ export async function readPass(env, pass) {
 export async function newGuest(env) {
   hmacKey(env).catch(() => {});   // its pass needs this next: fetch both at once
   // No account can have such a name: claimName() refuses them
-  return { uid: 'g:' + crypto.randomUUID(), name: guestName(await nextGuest(env)), guest: true };
+  const uid = 'g:' + crypto.randomUUID();
+  return { uid, name: guestName(await lendNumber(env, uid)), guest: true };
+}
+// False if this guest was away so long that the name now belongs to someone else
+export async function guestStillNamed(env, me) {
+  const n = guestNumber(me.name);
+  return n === null || holdNumber(env, me.uid, n);
 }
 
 // Checks a Firebase ID token and returns the account's id, or null

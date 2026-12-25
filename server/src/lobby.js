@@ -3,7 +3,7 @@
 // invite links and the number of games started today.
 import { DurableObject } from 'cloudflare:workers';
 import { cleanClock, cleanVariants } from './match.js';
-import { nameOwner } from './store.js';
+import { keepNumbers, nameOwner } from './store.js';
 import { bestRegion } from './near.js';
 import { isGuestName } from './guests.js';
 import { accept, close, keepAlive, parse, send } from './sockets.js';
@@ -29,6 +29,9 @@ export class Lobby extends DurableObject {
   me(ws) { return ws.deserializeAttachment() || {}; }
   set(ws, change) { ws.serializeAttachment({ ...this.me(ws), ...change }); }
   open(tag) { return this.ctx.getWebSockets(tag).filter(ws => ws.readyState === WebSocket.OPEN); }
+
+  // Which of these players are connected right now
+  online(uids) { return uids.filter(uid => this.open('u:' + uid).length); }
 
   async webSocketMessage(ws, raw) {
     const msg = parse(ws, raw);
@@ -159,6 +162,8 @@ export class Lobby extends DurableObject {
     const id = newId(20);
     const region = bestRegion(this.me(host).near, this.me(guest).near, this.env.REGION);
     await this.env.GAME.get(this.env.GAME.idFromName(id), { locationHint: region }).create({ id, players, variants, clock });
+    const guests = [players.w.uid, players.b.uid].filter(uid => uid.startsWith('g:'));
+    this.ctx.waitUntil(keepNumbers(this.env, guests).catch(err => console.warn('keeping names failed:', err.message)));
     // Neither of them is waiting for anything else any more
     for (const ws of [host, guest]) { this.withdraw(ws); send(ws, { t: 'start', id }); }
     return { game: id };

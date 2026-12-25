@@ -2,7 +2,7 @@
 // Bump this on EVERY deploy: a player keeps the files of one version, all from the same
 // deploy, until a new version is here completely. Files are never refreshed one by one,
 // because old and new ones don't work together.
-const CACHE_VERSION = 'chex-v35';
+const CACHE_VERSION = 'chex-v36';
 const STATIC_CACHE = `${CACHE_VERSION}-static`;
 const RUNTIME_CACHE = `${CACHE_VERSION}-runtime`;
 
