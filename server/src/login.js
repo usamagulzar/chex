@@ -1,6 +1,6 @@
 // Who is who. A guest gets a signed pass at once; a Google account gets one after its
 // Firebase login has been checked against Google's public keys.
-import { signingSecret, getUser, addUser, nameOwner, nextGuest } from './store.js';
+import { signingSecret, getUser, addUser, nextGuest } from './store.js';
 import { guestName, isGuestName } from './guests.js';
 
 const DAY = 86400000;
@@ -11,7 +11,7 @@ const unjson = s => JSON.parse(new TextDecoder().decode(unb64(s)));
 
 let key = null;
 async function hmacKey(env) {
-  key ||= crypto.subtle.importKey('raw', enc.encode(await signingSecret(env)), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign', 'verify']);
+  key ||= await crypto.subtle.importKey('raw', enc.encode(await signingSecret(env)), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign', 'verify']);
   return key;
 }
 // me: { uid, name }  (name is null until a Google account has chosen one)
@@ -28,17 +28,10 @@ export async function readPass(env, pass) {
   } catch { return null; }
 }
 
-// Does an account have this name, here or among the older ones that haven't signed in here yet?
-async function registered(env, name) {
-  if (await nameOwner(env, name)) return true;
-  try { return !!await firestore(env, `usernames/${name.toLowerCase()}`); }
-  catch (err) { console.warn('old names not checked:', err.message); return false; }
-}
-
 export async function newGuest(env) {
-  let name;
-  do name = guestName(await nextGuest(env)); while (await registered(env, name));
-  return { uid: 'g:' + crypto.randomUUID(), name, guest: true };
+  hmacKey(env).catch(() => {});   // its pass needs this next: fetch both at once
+  // No account can have such a name: claimName() refuses them
+  return { uid: 'g:' + crypto.randomUUID(), name: guestName(await nextGuest(env)), guest: true };
 }
 
 // Checks a Firebase ID token and returns the account's id, or null
@@ -66,24 +59,10 @@ export async function firebaseUid(env, token) {
   }
 }
 
-// Usernames chosen before Chex had its own server are still in Firestore
-async function firestore(env, path, token) {
-  const res = await fetch(`${env.FIRESTORE_URL}/v1/projects/${env.FIREBASE_PROJECT}/databases/(default)/documents/${path}`,
-    { headers: token ? { Authorization: 'Bearer ' + token } : {} });
-  if (res.status === 404) return null;
-  if (!res.ok) throw new Error('firestore ' + res.status);
-  return (await res.json()).fields || {};
-}
-
 export async function loginWithGoogle(env, token) {
   const uid = await firebaseUid(env, token);
   if (!uid) return null;
-  let user = await getUser(env, uid);
-  if (!user) {
-    const old = (await firestore(env, `users/${encodeURIComponent(uid)}`, token))?.username?.stringValue;
-    if (old && await addUser(env, uid, old)) user = { name: old };
-  }
-  return { uid, name: user?.name || null, guest: false };
+  return { uid, name: (await getUser(env, uid))?.name || null, guest: false };
 }
 
 // Returns { name } or { error }
@@ -96,9 +75,5 @@ export async function claimName(env, me, wanted, token) {
   if (/^guest/i.test(name) || isGuestName(name)) return { error: 'That looks like a guest name. Please choose another.' };
   const have = await getUser(env, me.uid);
   if (have) return { name: have.name };
-  const taken = { error: 'Username is already taken!' };
-  if (await nameOwner(env, name)) return taken;
-  const old = await firestore(env, `usernames/${encodeURIComponent(name.toLowerCase())}`, token);
-  if (old && old.uid?.stringValue !== me.uid) return taken;
-  return await addUser(env, me.uid, name) ? { name } : taken;
+  return await addUser(env, me.uid, name) ? { name } : { error: 'Username is already taken!' };
 }

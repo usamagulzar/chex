@@ -102,7 +102,7 @@ window.app = {
       drawBtn.style.display = showDraw ? 'block' : 'none';
     }
     if (rematchBtnStatus) {
-      rematchBtnStatus.style.display = (gameActive && over && this.activeGameId) ? 'block' : 'none';
+      rematchBtnStatus.style.display = (gameActive && (over || this.isReviewMode) && this.activeGameId) ? 'block' : 'none';
     }
     if (undoBtn) {
       const showUndo = gameActive && !over && !window.variants.isDraftActive && (multi.active || moveHistory.length > 0) && !this.isReviewMode;
@@ -191,11 +191,11 @@ if ((isEvalVisible || isBestMoveVisible) && window.analysis && !window.variants.
     const copyPgnBtn = document.getElementById('copyPgnBtn');
 
     if (copyFenBtn) {
-      copyFenBtn.style.display = (this.gameState === 'playing' && !over) ? 'none' : 'inline-flex';
+      copyFenBtn.style.display = (this.gameState === 'playing' && !over && !this.isReviewMode) ? 'none' : 'inline-flex';
     }
 
     if (copyPgnBtn) {
-      copyPgnBtn.style.display = (this.gameState === 'playing' && !over) ? 'none' : 'inline-flex';
+      copyPgnBtn.style.display = (this.gameState === 'playing' && !over && !this.isReviewMode) ? 'none' : 'inline-flex';
     }
 
     const evalToggle = document.getElementById('showEvalBarToggle');
@@ -218,7 +218,7 @@ if ((isEvalVisible || isBestMoveVisible) && window.analysis && !window.variants.
     const isImportDisabled = isPlaying || isMultiActive;
 
     const importExportCard = document.getElementById('importExportCard');
-    if (importExportCard) importExportCard.style.display = isPlaying ? 'none' : 'block';
+    if (importExportCard) importExportCard.style.display = isPlaying && !this.isReviewMode ? 'none' : '';
 
     if (importBtn) {
       importBtn.disabled = isImportDisabled;
@@ -971,8 +971,6 @@ if ((isEvalVisible || isBestMoveVisible) && window.analysis && !window.variants.
       
       const editBtn = document.getElementById('editBoardBtn');
       if (editBtn) {
-        const textSpan = document.getElementById('editBtnText');
-        if (textSpan) textSpan.textContent = "Edit";
         editBtn.classList.remove('primary');
         editBtn.style.display = '';
       }
@@ -1002,9 +1000,8 @@ if ((isEvalVisible || isBestMoveVisible) && window.analysis && !window.variants.
     const activeType = this.editorPieceType || 'P';
     
     let html = `
-      <div class="card-hd">Board Editor</div>
+      <div class="card-hd">Edit board</div>
       <div class="status-body">
-        <p class="panel-hint">Pick a piece, then click a square to place it. Click it again to remove it.</p>
         
         <div class="draft-bank" aria-label="White pieces">
     `;
@@ -1047,14 +1044,14 @@ if ((isEvalVisible || isBestMoveVisible) && window.analysis && !window.variants.
     let castlingHtml = '';
     if (canWK || canWQ || canBK || canBQ) {
       castlingHtml += `
-        <div class="section-label">Castling allowed</div>
+        <div class="section-label">Castling</div>
         <div class="castling-grid">
       `;
       if (canWK) {
         castlingHtml += `
           <label class="check-label">
             <input type="checkbox" ${castling.wK ? 'checked' : ''} onchange="window.app.toggleEditorCastling('wK')">
-            White King-side (O-O)
+            White O-O
           </label>
         `;
       }
@@ -1062,7 +1059,7 @@ if ((isEvalVisible || isBestMoveVisible) && window.analysis && !window.variants.
         castlingHtml += `
           <label class="check-label">
             <input type="checkbox" ${castling.wQ ? 'checked' : ''} onchange="window.app.toggleEditorCastling('wQ')">
-            White Queen-side (O-O-O)
+            White O-O-O
           </label>
         `;
       }
@@ -1070,7 +1067,7 @@ if ((isEvalVisible || isBestMoveVisible) && window.analysis && !window.variants.
         castlingHtml += `
           <label class="check-label">
             <input type="checkbox" ${castling.bK ? 'checked' : ''} onchange="window.app.toggleEditorCastling('bK')">
-            Black King-side (O-O)
+            Black O-O
           </label>
         `;
       }
@@ -1078,7 +1075,7 @@ if ((isEvalVisible || isBestMoveVisible) && window.analysis && !window.variants.
         castlingHtml += `
           <label class="check-label">
             <input type="checkbox" ${castling.bQ ? 'checked' : ''} onchange="window.app.toggleEditorCastling('bQ')">
-            Black Queen-side (O-O-O)
+            Black O-O-O
           </label>
         `;
       }
@@ -1095,7 +1092,7 @@ if ((isEvalVisible || isBestMoveVisible) && window.analysis && !window.variants.
           <button class="btn" onclick="window.app.undoEditorChange()" ${hasUndo ? '' : 'disabled'}>Undo</button>
           <button class="btn" onclick="window.app.flipEditorBoard()">Flip</button>
         </div>
-        <button class="btn primary lg block" onclick="window.app.toggleBoardEditor()">Done editing</button>
+        <button class="btn primary lg block" onclick="window.app.toggleBoardEditor()">Done</button>
       </div>
     `;
     
@@ -2476,9 +2473,9 @@ if (window.variants && window.variants.diceChessEnabled) {
     list.replaceChildren();
 
     const ICONS_ = {
-      clock: '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 16 14"/></svg>',
-      variant: '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M4 12h16M4 17h10"/></svg>',
-      color: '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 3a9 9 0 0 1 0 18z" fill="currentColor" stroke="none"/></svg>'
+      clock: icon('clock'),
+      variant: icon('layers'),
+      color: icon('contrast')
     };
 
     // valueContent: a string (rendered as text) or an array of DOM nodes (e.g. chips)
@@ -2561,7 +2558,7 @@ if (window.variants && window.variants.diceChessEnabled) {
   onChallengeAccepted(data) {
     const sendBtn = document.getElementById('sendChallengeBtn');
     sendBtn.disabled = false;
-    sendBtn.textContent = 'Send Challenge';
+    sendBtn.textContent = 'Challenge';
     // Use the challenge data instead of local UI state
     this.startGameWithSettings(data.variants, data.yourColor, data.clockConfig); 
   },
@@ -2571,7 +2568,7 @@ if (window.variants && window.variants.diceChessEnabled) {
     this.leaveWaiting();
     const sendBtn = document.getElementById('sendChallengeBtn');
     sendBtn.disabled = false;
-    sendBtn.textContent = 'Send Challenge';
+    sendBtn.textContent = 'Challenge';
     this.resetRematchButtons();
   },
 
@@ -2621,7 +2618,7 @@ if (window.variants && window.variants.diceChessEnabled) {
     const undoBtn = document.getElementById('undoBtn');
     if (undoBtn) {
       undoBtn.disabled = false;
-      undoBtn.innerHTML = `<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-2px; margin-right:4px;"><path d="M3 7v6h6"></path><path d="M21 17a9 9 0 0 0-9-9 9 9 0 0 0-6 2.3L3 13"></path></svg>Undo`;
+      undoBtn.innerHTML = icon('undo-2') + 'Undo';
     }
   },
 
@@ -2763,10 +2760,12 @@ if (window.variants && window.variants.diceChessEnabled) {
   saveGameToHistory(overResult = null) {
     if (!this.activeGameId) return;
     if (this.gameState !== 'playing') return;
+    if (this.finishedGameId === this.activeGameId) return;   // moves tried out in review don't change the game
     
     // Save only if at least 2 moves are played by both players (4 half-moves)
     if (moveHistory.length < 4) return;
     
+    if (overResult) this.finishedGameId = this.activeGameId;
     const pgn = exportPgn();
     
     // Determine variant string
@@ -2814,6 +2813,7 @@ if (window.variants && window.variants.diceChessEnabled) {
 		handAndBrainEnabled: !!window.variants.handAndBrainEnabled 
       },
       isMultiplayer: !!multi.active,
+      owner: window.auth.googleUID || null,
       myColor: this.myColor,
       bot: this.bot ? { name: this.bot.name, rating: botRating(this.bot) } : null
     };
@@ -2834,26 +2834,29 @@ if (window.variants && window.variants.diceChessEnabled) {
       return el;
     };
     if (!before) listEl.replaceChildren();
-    const loading = empty('Loading game history...');
+    const loading = empty('Loading...');
 
     try {
       let page;
       try { page = await window.historyStorage.getPage(before); }
       catch (err) {
         console.warn('Online history not available:', err);
-        page = { games: before ? [] : await window.historyStorage.getGames(), next: null };
+        page = { games: before ? [] : await window.historyStorage.mine(), next: null };
         empty("Couldn't reach your online history. These games are saved on this device.");
       }
       const { games, next } = page;
       loading.remove();
 
       if (games.length === 0 && !before) {
-        empty('No games yet. Finished games show up here.');
+        empty('No games yet');
         return;
       }
 
       games.forEach(g => {
-        const timeStr = new Date(g.date).toLocaleDateString() + ' ' + new Date(g.date).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+        const when = new Date(g.date), now = new Date();
+        const timeStr = when.toDateString() === now.toDateString()
+          ? when.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })
+          : when.toLocaleDateString([], { day: 'numeric', month: 'short', year: when.getFullYear() === now.getFullYear() ? undefined : 'numeric' });
         const resultText = g.result || 'Ongoing / Incomplete';
 
         const isMulti = g.bot ? true : g.isMultiplayer !== undefined ? g.isMultiplayer : (g.white !== 'White' || g.black !== 'Black');
@@ -2904,20 +2907,17 @@ if (window.variants && window.variants.diceChessEnabled) {
         const time = document.createElement('span');
         time.className = 'game-item-time';
         time.textContent = timeStr;
+        time.title = when.toLocaleString();
 
         headerRow.appendChild(opponentContainer);
         headerRow.appendChild(time);
 
         const resultLine = document.createElement('div');
         resultLine.className = 'game-item-result';
-        resultLine.textContent = resultText;
+        resultLine.textContent = [resultText === '*' ? 'Not finished' : resultText, g.variant !== 'Standard' && g.variant].filter(Boolean).join(' · ');
 
         const footerRow = document.createElement('div');
         footerRow.className = 'game-item-row';
-
-        const variantsTag = document.createElement('span');
-        variantsTag.className = 'challenge-variant-chip';
-        variantsTag.textContent = g.variant || 'Standard';
 
         const buttonGroup = document.createElement('div');
         buttonGroup.className = 'hist-item-actions';
@@ -2931,9 +2931,9 @@ if (window.variants && window.variants.diceChessEnabled) {
           return btn;
         };
 
-        const starIcon = (filled) => `<svg viewBox="0 0 24 24" width="15" height="15" fill="${filled ? 'currentColor' : 'none'}" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>`;
-        const reviewIcon = `<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>`;
-        const deleteIcon = `<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/><line x1="10" y1="11" x2="10" y2="17"/><line x1="14" y1="11" x2="14" y2="17"/></svg>`;
+        const starIcon = (filled) => icon('star', filled ? 'filled' : '');
+        const reviewIcon = icon('eye');
+        const deleteIcon = icon('trash-2');
 
         const starTitle = on => g.online ? (on ? 'Remove star' : 'Star') : on ? 'Unstar (allow auto-delete after 7 days)' : 'Star (keep forever)';
         const starBtn = makeIconBtn(starIcon(!!g.starred), starTitle(!!g.starred), 'star' + (g.starred ? ' active' : ''));
@@ -2975,11 +2975,10 @@ if (window.variants && window.variants.diceChessEnabled) {
         buttonGroup.appendChild(reviewBtn);
         buttonGroup.appendChild(deleteBtn);
 
-        footerRow.appendChild(variantsTag);
+        footerRow.appendChild(resultLine);
         footerRow.appendChild(buttonGroup);
 
         item.appendChild(headerRow);
-        item.appendChild(resultLine);
         item.appendChild(footerRow);
         listEl.appendChild(item);
       });

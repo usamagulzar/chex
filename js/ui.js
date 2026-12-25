@@ -4,6 +4,8 @@ window.ui = {
     this.setupMultiplayer();
     this.setupDialogs();
     this.setupSettings();
+    this.setupMenu();
+    this.setupVariantHints();
     document.querySelectorAll('.result-icon').forEach(el => { el.innerHTML = SVG.wK; });
     // Messages from the engine, variants and network code arrive through alert().
     // Show them as toasts so they never freeze the clocks or block the board.
@@ -148,6 +150,44 @@ window.ui = {
     sync();
   },
 
+  // The "..." menu beside the move buttons
+  setupMenu() {
+    const btn = document.getElementById('moreBtn'), menu = document.getElementById('moreMenu');
+    const show = on => { menu.hidden = !on; btn.setAttribute('aria-expanded', String(on)); };
+    const items = () => [...menu.children].filter(el => el.offsetParent && !el.disabled);
+    btn.addEventListener('click', () => { show(menu.hidden); if (!menu.hidden) items()[0]?.focus({ focusVisible: false }); });
+    menu.addEventListener('click', () => show(false));
+    document.addEventListener('pointerdown', e => { if (!e.target.closest('.more')) show(false); });
+    btn.parentElement.addEventListener('keydown', e => {
+      if (menu.hidden) return;
+      if (e.key === 'Escape') { show(false); btn.focus(); }
+      const step = { ArrowDown: 1, ArrowUp: -1 }[e.key];
+      if (!step) return;
+      e.preventDefault();
+      e.stopPropagation();
+      const list = items();
+      list[(list.indexOf(document.activeElement) + step + list.length) % list.length].focus();
+    });
+  },
+
+  // What a variant does, next to the heading: the one pointed at, or the last one switched on
+  setupVariantHints() {
+    document.querySelectorAll('.variant-grid').forEach(grid => {
+      const hint = grid.querySelector('.variant-hint');
+      let last = null;
+      const show = tile => { hint.textContent = tile ? tile.dataset.hint : ''; };
+      grid.addEventListener('change', e => {
+        const tile = e.target.closest('.variant-tile');
+        if (!tile) return;
+        if (e.target.checked) last = tile;
+        if (!last?.querySelector('input').checked) last = [...grid.querySelectorAll('.variant-tile')].find(t => t.querySelector('input').checked);
+        show(last);
+      });
+      grid.addEventListener('pointerover', e => { if (e.pointerType === 'mouse') show(e.target.closest('.variant-tile') || last); });
+      grid.addEventListener('pointerleave', () => show(last));
+    });
+  },
+
   showStep(id) {
     ['stepMode','stepOnlineMode','stepJoin','stepHostWait','stepOnlineLobby','stepOfflineVariants','stepWaitHost','stepGameHistory','stepComputer','stepChallengeWait']
       .forEach(s => {
@@ -232,7 +272,7 @@ window.ui = {
     const signOutBtn = document.getElementById('googleSignOutBtn');
     
     if (display) {
-      display.textContent = auth.username || 'Loading...';
+      display.textContent = auth.username || '';
     }
     
     const historyContainer = document.getElementById('gameHistoryContainer');

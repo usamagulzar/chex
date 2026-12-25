@@ -29,12 +29,8 @@ window.auth = {
     // A guest with an old-style name gets a new one, unless a game is waiting to be resumed
     if (this.pass && !this.isAuthenticated && isGuestName(this.username) && !sessionStorage.getItem('chessology_session')) this.forget();
     window.addEventListener('storage', e => { if (e.key === PASS_KEY && e.newValue) this.follow(); });
-    const oldName = localStorage.getItem('chessology_username');
     localStorage.removeItem('chessology_username');
-    if (!this.pass) this.username = 'Guest';
-    window.ui.syncAuthUI();
-    // Signed in before Chex had its own server: carry that login over
-    if (!this.pass && oldName && !isGuestName(oldName)) this.starting = this.carryOver().catch(err => console.warn('Old login not restored:', err));
+    if (!this.pass) this.forget();
     this.ready().then(() => multi.connect(), () => multi.connect());   // offline: keeps trying by itself
   },
 
@@ -85,19 +81,22 @@ window.auth = {
 
   // Resolves once there is a pass. A guest's is renewed now and then.
   async ready({ renew = false } = {}) {
-    if (this.starting) await this.starting;
     if (this.pass && (this.isAuthenticated || (!renew && Date.now() - this.since < 30 * 86400000))) return this.pass;
-    this.getting ||= this.getPass().finally(() => { this.getting = null; });
+    this.getting ||= this.getPass(this.pass).catch(err => { this.nameFailed(); throw err; }).finally(() => { this.getting = null; });
     await this.getting;
     return this.pass;
   },
 
   // One tab at a time, so that tabs opened together don't each get a guest name of their own
-  getPass() {
+  // (the script at the top of index.html, which asks for a new visitor's name, waits its turn too).
+  getPass(old) {
     const get = async () => {
       const me = this.saved(PASS_KEY);
-      if (me && me.pass !== this.pass && !this.oldGuest(me)) return this.use(me, false);
-      this.use(await this.post('session', { pass: this.pass }));
+      if (me && me.pass !== old && !this.oldGuest(me)) return this.use(me, false);
+      const fresh = await this.post('session', { pass: old });
+      const now = this.saved(PASS_KEY);
+      if (now && now.pass !== old && !this.oldGuest(now)) return this.use(now, false);   // signed in meanwhile
+      this.use(fresh);
     };
     return navigator.locks ? navigator.locks.request(PASS_KEY, get) : get();
   },
@@ -124,10 +123,16 @@ window.auth = {
       this.use(me, false);
     }
   },
+  // No server in reach, so no name yet; the next connection brings one
+  nameFailed() {
+    if (this.username) return;
+    this.username = 'Guest';
+    window.ui.syncAuthUI();
+  },
   forget() {
     this.pass = this.googleUID = null;
     this.isAuthenticated = false;
-    this.username = 'Guest';
+    this.username = '';
     window.ui.syncAuthUI();
   },
 
@@ -169,12 +174,6 @@ window.auth = {
       this.newcomer = me;
       window.ui.showClaimUsernameModal();
     }
-  },
-
-  async carryOver() {
-    const fb = await this.loadFirebase();
-    const user = await new Promise(done => { const stop = fb.onAuthStateChanged(u => { stop(); done(u); }); });
-    if (user && !user.isAnonymous) await this.enter(user);
   },
 
   async claimUsername(name) {

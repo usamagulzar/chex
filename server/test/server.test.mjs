@@ -1,5 +1,5 @@
 // Plays against a running server:
-//   npx wrangler dev --port 8787 --var GOOGLE_KEYS_URL:http://localhost:9911/keys --var FIRESTORE_URL:http://localhost:9911
+//   npx wrangler dev --port 8787 --var GOOGLE_KEYS_URL:http://localhost:9911/keys
 //   node server/test/server.test.mjs
 // Port 9911 is a stand-in for Google that this file starts itself.
 import http from 'node:http';
@@ -25,15 +25,9 @@ if (!existsSync(keyFile)) {
 const priv = JSON.parse(readFileSync(keyFile, 'utf8'));
 const real = { privateKey: await subtle.importKey('jwk', priv, alg, true, ['sign']) };
 const jwk = { kty: 'RSA', alg: 'RS256', n: priv.n, e: priv.e, kid };
-const oldUsers = { ['old' + run]: 'Purana_' + run };
 const google = http.createServer((q, r) => {
-  const p = decodeURIComponent(q.url);
   r.setHeader('Content-Type', 'application/json');
-  if (p === '/keys') return r.end(JSON.stringify({ keys: [jwk] }));
-  const u = p.match(/users\/(.+)$/)?.[1], n = p.match(/usernames\/(.+)$/)?.[1];
-  if (oldUsers[u]) return r.end(JSON.stringify({ fields: { username: { stringValue: oldUsers[u] } } }));
-  const owner = Object.keys(oldUsers).find(k => oldUsers[k].toLowerCase() === n);
-  if (owner) return r.end(JSON.stringify({ fields: { uid: { stringValue: owner } } }));
+  if (q.url === '/keys') return r.end(JSON.stringify({ keys: [jwk] }));
   r.statusCode = 404; r.end('{}');
 }).listen(9911);
 const b = x => Buffer.from(typeof x === 'string' ? x : JSON.stringify(x)).toString('base64url');
@@ -82,13 +76,9 @@ const mv = (g, s, n) => { const p = g.wait(m => m.t === 'game'); g.send({ t: 'mo
 try {
   console.log('Login');
   const A = await guest(), B = await guest(), C = await guest();
-  // An older account owns the next guest name: it must be skipped
   const { guestName } = await import('../src/guests.js');
-  const count = Array.from({ length: 1e5 }, (_, i) => i).find(i => guestName(i) === C.name);
-  for (let i = -20; i <= 40; i++) if (guestName(count + i) !== C.name && count + i >= 0) oldUsers['skip' + i] = guestName(count + i);
-  const next = (await guest()).name;
-  ok('a registered name is never given to a guest', !Object.values(oldUsers).includes(next), next);
-  for (let i = -20; i <= 40; i++) delete oldUsers['skip' + i];
+  const at = Array.from({ length: 1e5 }, (_, i) => i).find(i => guestName(i) === A.name);
+  ok('guest names in order, none skipped', B.name === guestName(at + 1) && C.name === guestName(at + 2), [A.name, B.name, C.name]);
   ok('guest names', /^[A-Z][a-z]+\d+$/.test(A.name) && A.name !== B.name);
   ok('a pass is kept', (await post('session', { pass: A.pass })).name === A.name);
   const evil = b({ u: 'someone', n: 'Magnus', x: Date.now() * 2 }) + '.' + A.pass.split('.')[1];
@@ -101,12 +91,11 @@ try {
   ok('unsigned login', (await post('session', { idToken: b({ alg: 'none' }) + '.' + b({ sub: uid }) + '.' })).status === 401);
   const G = await post('session', { idToken: await idToken(uid) });
   ok('new account has no name yet', G.status === 200 && G.name === null && !G.guest, G);
-  const O = await post('session', { idToken: await idToken('old' + run) });
-  ok('old account keeps its username', O.name === 'Purana_' + run, O);
   const claim = async (n, who = G, u = uid) => post('username', { name: n, idToken: await idToken(u) }, who.pass);
-  ok('name taken here', (await claim('purana_' + run)).error?.includes('taken'));
-  oldUsers['ghost' + run] = 'Ghost_' + run;
-  ok('name taken on the old server', (await claim('ghost_' + run)).error?.includes('taken'));
+  const O = await post('session', { idToken: await idToken('old' + run) });
+  O.name = (await claim('Purana_' + run, O, 'old' + run)).name;
+  ok('name taken', O.name === 'Purana_' + run && (await claim('purana_' + run)).error?.includes('taken'));
+  ok('the account is recognised next time', (await post('session', { idToken: await idToken('old' + run) })).name === O.name);
   ok('guest-like name', !!(await claim('chexabcdef')).error && !!(await claim('Guest12345')).error && !!(await claim('knight99')).error && !!(await claim('a b c d e')).error);
   ok('guest cannot claim', !!(await claim('Whatever1', A)).error);
   const named = await claim('Naya_' + run);

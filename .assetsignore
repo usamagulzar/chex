@@ -6,7 +6,4 @@ node_modules
 wrangler.jsonc
 *.md
 server.py
-firebase.json
-firestore.rules
-database.rules.json
 LICENSE

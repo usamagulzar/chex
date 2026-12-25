@@ -11,6 +11,19 @@
       if (boardTheme) document.documentElement.setAttribute('data-board', boardTheme);
     } catch (e) {}
   })();
+  // A new visitor's name is asked for at once, while the rest of the page is still loading.
+  // js/auth.js then finds it saved (it waits for this lock).
+  try {
+    if (!localStorage.getItem('chex_pass') && navigator.locks) navigator.locks.request('chex_pass', async function () {
+      if (localStorage.getItem('chex_pass')) return;
+      var res = await fetch('/api/session', { method: 'POST', body: '{}' });
+      if (!res.ok) return;
+      var me = await res.json();
+      me.at = Date.now();
+      localStorage.setItem('chex_guest', JSON.stringify(me));
+      localStorage.setItem('chex_pass', JSON.stringify(me));
+    }).catch(function () {});
+  } catch (e) {}
 </script>
 <head>
 <meta charset="UTF-8">
@@ -57,14 +70,57 @@
 <link rel="stylesheet" href="css/style.css">
 </head>
 <body>
+<!-- Icons: Lucide (lucide.dev, ISC licence) -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+<symbol id="i-download" viewBox="0 0 24 24"><path d="M12 15V3" /><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" /><path d="m7 10 5 5 5-5" /></symbol>
+<symbol id="i-settings" viewBox="0 0 24 24"><path d="M9.671 4.136a2.34 2.34 0 0 1 4.659 0 2.34 2.34 0 0 0 3.319 1.915 2.34 2.34 0 0 1 2.33 4.033 2.34 2.34 0 0 0 0 3.831 2.34 2.34 0 0 1-2.33 4.033 2.34 2.34 0 0 0-3.319 1.915 2.34 2.34 0 0 1-4.659 0 2.34 2.34 0 0 0-3.32-1.915 2.34 2.34 0 0 1-2.33-4.033 2.34 2.34 0 0 0 0-3.831A2.34 2.34 0 0 1 6.35 6.051a2.34 2.34 0 0 0 3.319-1.915" /><circle cx="12" cy="12" r="3" /></symbol>
+<symbol id="i-user" viewBox="0 0 24 24"><path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2" /><circle cx="12" cy="7" r="4" /></symbol>
+<symbol id="i-monitor" viewBox="0 0 24 24"><rect width="20" height="14" x="2" y="3" rx="2" /><line x1="8" x2="16" y1="21" y2="21" /><line x1="12" x2="12" y1="17" y2="21" /></symbol>
+<symbol id="i-bot" viewBox="0 0 24 24"><path d="M12 8V4H8" /><rect width="16" height="12" x="4" y="8" rx="2" /><path d="M2 14h2" /><path d="M20 14h2" /><path d="M15 13v2" /><path d="M9 13v2" /></symbol>
+<symbol id="i-globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" /><path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20" /><path d="M2 12h20" /></symbol>
+<symbol id="i-history" viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8" /><path d="M3 3v5h5" /><path d="M12 7v5l4 2" /></symbol>
+<symbol id="i-undo-2" viewBox="0 0 24 24"><path d="M9 14 4 9l5-5" /><path d="M4 9h10.5a5.5 5.5 0 0 1 5.5 5.5 5.5 5.5 0 0 1-5.5 5.5H11" /></symbol>
+<symbol id="i-repeat-2" viewBox="0 0 24 24"><path d="m2 9 3-3 3 3" /><path d="M13 18H7a2 2 0 0 1-2-2V6" /><path d="m22 15-3 3-3-3" /><path d="M11 6h6a2 2 0 0 1 2 2v10" /></symbol>
+<symbol id="i-house" viewBox="0 0 24 24"><path d="M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8" /><path d="M3 10a2 2 0 0 1 .709-1.528l7-6a2 2 0 0 1 2.582 0l7 6A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" /></symbol>
+<symbol id="i-chevron-first" viewBox="0 0 24 24"><path d="m17 18-6-6 6-6" /><path d="M7 6v12" /></symbol>
+<symbol id="i-chevron-left" viewBox="0 0 24 24"><path d="m15 18-6-6 6-6" /></symbol>
+<symbol id="i-chevron-right" viewBox="0 0 24 24"><path d="m9 18 6-6-6-6" /></symbol>
+<symbol id="i-chevron-last" viewBox="0 0 24 24"><path d="m7 18 6-6-6-6" /><path d="M17 6v12" /></symbol>
+<symbol id="i-arrow-up-down" viewBox="0 0 24 24"><path d="m21 16-4 4-4-4" /><path d="M17 20V4" /><path d="m3 8 4-4 4 4" /><path d="M7 4v16" /></symbol>
+<symbol id="i-x" viewBox="0 0 24 24"><path d="M18 6 6 18" /><path d="m6 6 12 12" /></symbol>
+<symbol id="i-grid-3x3" viewBox="0 0 24 24"><rect width="18" height="18" x="3" y="3" rx="2" /><path d="M3 9h18" /><path d="M3 15h18" /><path d="M9 3v18" /><path d="M15 3v18" /></symbol>
+<symbol id="i-refresh-cw" viewBox="0 0 24 24"><path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8" /><path d="M21 3v5h-5" /><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16" /><path d="M8 16H3v5" /></symbol>
+<symbol id="i-arrow-down-up" viewBox="0 0 24 24"><path d="m3 16 4 4 4-4" /><path d="M7 20V4" /><path d="m21 8-4-4-4 4" /><path d="M17 4v16" /></symbol>
+<symbol id="i-swords" viewBox="0 0 24 24"><path d="m13 19 6-6" /><path d="M14.5 17.5 3.586 6.586A2 2 0 0 1 3 5.172V3h2.172a2 2 0 0 1 1.414.586L17.5 14.5" /><path d="m14.828 6.172 2.586-2.586A2 2 0 0 1 18.828 3H21v2.172a2 2 0 0 1-.586 1.414l-2.586 2.586" /><path d="m16 16 4 4" /><path d="m19 21 2-2" /><path d="m5 14 4 4" /><path d="m5 21-2-2" /><path d="M7.5 16.5 4 20" /></symbol>
+<symbol id="i-dices" viewBox="0 0 24 24"><rect width="12" height="12" x="2" y="10" rx="2" ry="2" /><path d="m17.92 14 3.5-3.5a2.24 2.24 0 0 0 0-3l-5-4.92a2.24 2.24 0 0 0-3 0L10 6" /><path d="M6 18h.01" /><path d="M10 14h.01" /><path d="M15 6h.01" /><path d="M18 9h.01" /></symbol>
+<symbol id="i-cloud-fog" viewBox="0 0 24 24"><path d="M4 14.899A7 7 0 1 1 15.71 8h1.79a4.5 4.5 0 0 1 2.5 8.242" /><path d="M16 17H7" /><path d="M17 21H9" /></symbol>
+<symbol id="i-coins" viewBox="0 0 24 24"><path d="M13.744 17.736a6 6 0 1 1-7.48-7.48" /><path d="M15 6h1v4" /><path d="m6.134 14.768.866-.5 2 3.464" /><circle cx="16" cy="8" r="6" /></symbol>
+<symbol id="i-shuffle" viewBox="0 0 24 24"><path d="m18 14 4 4-4 4" /><path d="m18 2 4 4-4 4" /><path d="M2 18h1.973a4 4 0 0 0 3.3-1.7l5.454-8.6a4 4 0 0 1 3.3-1.7H22" /><path d="M2 6h1.972a4 4 0 0 1 3.6 2.2" /><path d="M22 18h-6.041a4 4 0 0 1-3.3-1.8l-.359-.45" /></symbol>
+<symbol id="i-venetian-mask" viewBox="0 0 24 24"><path d="M18 11c-1.5 0-2.5.5-3 2" /><path d="M4 6a2 2 0 0 0-2 2v4a5 5 0 0 0 5 5 8 8 0 0 1 5 2 8 8 0 0 1 5-2 5 5 0 0 0 5-5V8a2 2 0 0 0-2-2h-3a8 8 0 0 0-5 2 8 8 0 0 0-5-2z" /><path d="M6 11c1.5 0 2.5.5 3 2" /></symbol>
+<symbol id="i-brain" viewBox="0 0 24 24"><path d="M12 18V5" /><path d="M15 13a4.17 4.17 0 0 1-3-4 4.17 4.17 0 0 1-3 4" /><path d="M17.707 6.294A3 3 0 1 0 12 5a3 3 0 1 0-5.707 1.294" /><path d="M17.996 5.125a4 4 0 0 1 2.526 5.77" /><path d="M18 18a4 4 0 0 0 2-7.465" /><path d="M19.967 17.482a4 4 0 1 1-7.967.517 4 4 0 1 1-7.967-.517" /><path d="M6 18a4 4 0 0 1-2-7.465" /><path d="M6.004 5.125a4 4 0 0 0-2.526 5.77" /></symbol>
+<symbol id="i-infinity" viewBox="0 0 24 24"><path d="M6 16c5 0 7-8 12-8a4 4 0 0 1 0 8c-5 0-7-8-12-8a4 4 0 1 0 0 8" /></symbol>
+<symbol id="i-sliders-horizontal" viewBox="0 0 24 24"><path d="M10 5H3" /><path d="M12 19H3" /><path d="M14 3v4" /><path d="M16 17v4" /><path d="M21 12h-9" /><path d="M21 19h-5" /><path d="M21 5h-7" /><path d="M8 10v4" /><path d="M8 12H3" /></symbol>
+<symbol id="i-ellipsis" viewBox="0 0 24 24"><circle cx="12" cy="12" r="1" /><circle cx="19" cy="12" r="1" /><circle cx="5" cy="12" r="1" /></symbol>
+<symbol id="i-file-down" viewBox="0 0 24 24"><path d="M6 22a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h8a2.4 2.4 0 0 1 1.704.706l3.588 3.588A2.4 2.4 0 0 1 20 8v12a2 2 0 0 1-2 2z" /><path d="M14 2v5a1 1 0 0 0 1 1h5" /><path d="M12 18v-6" /><path d="m9 15 3 3 3-3" /></symbol>
+<symbol id="i-square-pen" viewBox="0 0 24 24"><path d="M12 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7" /><path d="M18.375 2.625a1 1 0 0 1 3 3l-9.013 9.014a2 2 0 0 1-.853.505l-2.873.84a.5.5 0 0 1-.62-.62l.84-2.873a2 2 0 0 1 .506-.852z" /></symbol>
+<symbol id="i-copy" viewBox="0 0 24 24"><rect width="14" height="14" x="8" y="8" rx="2" ry="2" /><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2" /></symbol>
+<symbol id="i-clipboard-list" viewBox="0 0 24 24"><rect width="8" height="4" x="8" y="2" rx="1" ry="1" /><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2" /><path d="M12 11h4" /><path d="M12 16h4" /><path d="M8 11h.01" /><path d="M8 16h.01" /></symbol>
+<symbol id="i-rotate-ccw" viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8" /><path d="M3 3v5h5" /></symbol>
+<symbol id="i-star" viewBox="0 0 24 24"><path d="M11.525 2.295a.53.53 0 0 1 .95 0l2.31 4.679a2.12 2.12 0 0 0 1.595 1.16l5.166.756a.53.53 0 0 1 .294.904l-3.736 3.638a2.12 2.12 0 0 0-.611 1.878l.882 5.14a.53.53 0 0 1-.771.56l-4.618-2.428a2.12 2.12 0 0 0-1.973 0L6.396 21.01a.53.53 0 0 1-.77-.56l.881-5.139a2.12 2.12 0 0 0-.611-1.879L2.16 9.795a.53.53 0 0 1 .294-.906l5.165-.755a2.12 2.12 0 0 0 1.597-1.16z" /></symbol>
+<symbol id="i-eye" viewBox="0 0 24 24"><path d="M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0" /><circle cx="12" cy="12" r="3" /></symbol>
+<symbol id="i-trash-2" viewBox="0 0 24 24"><path d="M10 11v6" /><path d="M14 11v6" /><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6" /><path d="M3 6h18" /><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2" /></symbol>
+<symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" /><path d="M12 6v6l4 2" /></symbol>
+<symbol id="i-layers" viewBox="0 0 24 24"><path d="M12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83z" /><path d="M2 12a1 1 0 0 0 .58.91l8.6 3.91a2 2 0 0 0 1.65 0l8.58-3.9A1 1 0 0 0 22 12" /><path d="M2 17a1 1 0 0 0 .58.91l8.6 3.91a2 2 0 0 0 1.65 0l8.58-3.9A1 1 0 0 0 22 17" /></symbol>
+<symbol id="i-contrast" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" /><path d="M12 18a6 6 0 0 0 0-12z" /></symbol>
+</svg>
 <header class="topbar" id="brandingCard">
   <div class="brand"><svg class="chex-logo" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 125 57" aria-label="Chex" role="img"> <path fill="currentColor" fill-rule="nonzero" d="M28.5 7.5 L27.5 7.47 26.49 7.49 25.49 7.54 24.49 7.65 23.49 7.79 22.51 7.98 21.53 8.21 20.56 8.49 19.61 8.8 18.67 9.16 17.75 9.56 16.84 10 15.96 10.48 15.09 10.99 14.25 11.55 13.44 12.13 12.65 12.76 11.89 13.42 11.16 14.11 10.46 14.83 9.8 15.58 9.16 16.36 8.56 17.17 8 18 6.95 19.74 6.05 21.57 5.33 23.48 4.78 25.44 4.42 27.44 4.23 29.47 4.23 31.51 4.41 33.53 4.78 35.54 5.32 37.5 6.04 39.4 6.93 41.24 7.98 42.98 9.19 44.62 10.54 46.15 12.02 47.55 13.62 48.8 15.33 49.91 17.13 50.86 19.01 51.64 20.95 52.25 22.94 52.68 24.96 52.93 27 53 27.93 52.92 28.84 52.82 29.72 52.69 30.59 52.53 31.44 52.35 32.27 52.13 33.08 51.89 33.88 51.62 34.65 51.33 35.4 51.01 36.13 50.66 36.84 50.28 37.54 49.88 38.21 49.45 38.87 48.99 39.5 48.5 44.5 43.5 46 41 41.5 38.5 40 38 39.23 39.24 38.34 40.4 37.35 41.48 36.26 42.46 35.08 43.33 33.83 44.08 32.51 44.71 31.14 45.22 29.73 45.59 28.29 45.83 26.83 45.94 25.36 45.9 23.91 45.73 22.48 45.42 21.09 44.98 19.74 44.4 18.46 43.71 17.24 42.89 16.11 41.97 15.07 40.94 14.13 39.82 13.3 38.62 12.59 37.34 12 36 11.53 34.64 11.16 33.26 10.89 31.87 10.72 30.48 10.65 29.09 10.67 27.7 10.79 26.32 11 24.96 11.3 23.62 11.69 22.31 12.16 21.04 12.72 19.8 13.36 18.61 14.08 17.47 14.88 16.38 15.76 15.36 16.71 14.4 17.74 13.52 18.83 12.72 20 12 20.51 11.64 21.02 11.31 21.55 11.02 22.09 10.75 22.65 10.52 23.21 10.31 23.79 10.14 24.38 10 24.97 9.89 25.59 9.81 26.21 9.77 26.84 9.75 27.49 9.77 28.15 9.81 28.82 9.89 29.5 10 29.69 9.63 29.89 9.29 30.1 8.96 30.31 8.66 30.54 8.37 30.77 8.1 31 7.85 31.25 7.62 31.5 7.42 31.77 7.23 32.04 7.06 32.31 6.91 32.6 6.78 32.89 6.66 33.19 6.57 33.5 6.5 32.5 10.5 32.99 10.69 33.46 10.9 33.91 11.12 34.34 11.34 34.76 11.58 35.15 11.84 35.52 12.1 35.88 12.38 36.21 12.66 36.52 12.96 36.82 13.27 37.09 13.59 37.35 13.93 37.59 14.27 37.8 14.63 38 15 38.07 15.28 38.14 15.52 38.2 15.72 38.25 15.88 38.3 16.02 38.36 16.14 38.41 16.23 38.46 16.31 38.51 16.38 38.56 16.44 38.62 16.49 38.68 16.55 38.75 16.61 38.83 16.68 38.91 16.76 39.01 16.86 39.11 16.98 39.23 17.12 39.36 17.29 39.5 17.5 42 20.5 43.5 23 43.5 24.5 43 26 40 27 39.93 26.85 39.85 26.7 39.78 26.56 39.7 26.42 39.61 26.27 39.53 26.13 39.44 26 39.34 25.86 39.25 25.73 39.15 25.59 39.05 25.46 38.95 25.34 38.84 25.21 38.73 25.09 38.62 24.97 38.5 24.85 38.39 24.73 38.27 24.62 38.14 24.51 38.02 24.4 37.89 24.3 37.76 24.2 37.63 24.1 37.5 24 37.34 23.88 37.18 23.77 37.01 23.66 36.84 23.56 36.66 23.47 36.49 23.38 36.31 23.3 36.12 23.22 35.93 23.16 35.75 23.1 35.55 23.04 35.36 23 35.17 22.96 34.97 22.92 34.77 22.9 34.58 22.88 34.38 22.87 34.18 22.87 33.98 22.87 33.78 22.88 33.59 22.9 33.39 22.93 33.19 22.96 33 23 32.69 23.03 32.38 23.04 32.07 23.02 31.76 22.99 31.45 22.94 31.15 22.87 30.85 22.79 30.55 22.68 30.27 22.56 29.99 22.41 29.72 22.25 29.47 22.08 29.22 21.89 28.99 21.68 28.76 21.46 28.56 21.23 28.37 20.98 28.19 20.73 28.03 20.46 27.89 20.18 27.76 19.9 27.66 19.6 27.57 19.3 27.5 19 27.44 18.79 27.39 18.61 27.36 18.45 27.34 18.32 27.33 18.2 27.32 18.11 27.31 18.03 27.3 17.97 27.28 17.92 27.25 17.88 27.2 17.84 27.14 17.81 27.05 17.79 26.94 17.76 26.8 17.73 26.62 17.7 26.41 17.67 26.15 17.62 25.85 17.57 25.5 17.5 26 21.5 28 24 28 29 28.25 29.58 28.55 30.13 28.88 30.66 29.25 31.16 29.64 31.66 30.05 32.14 30.48 32.62 30.9 33.11 31.33 33.61 31.75 34.12 32.15 34.66 32.54 35.23 32.89 35.83 33.21 36.47 33.48 37.16 33.71 37.9 33.88 38.69 33.99 39.56 34.03 40.49 34 41.5 35.5 40 36 39 35.99 38.44 35.95 37.9 35.88 37.37 35.78 36.84 35.66 36.33 35.51 35.84 35.33 35.35 35.12 34.88 34.89 34.41 34.63 33.96 34.35 33.52 34.03 33.09 33.69 32.68 33.32 32.27 32.92 31.88 32.5 31.5 31 30 30.82 29.75 30.66 29.48 30.51 29.21 30.38 28.94 30.26 28.65 30.16 28.36 30.07 28.06 30 27.75 29.95 27.43 29.91 27.11 29.88 26.78 29.88 26.44 29.88 26.09 29.91 25.73 29.95 25.37 30 25 30.5 25.06 30.96 25.11 31.39 25.14 31.78 25.15 32.13 25.15 32.46 25.14 32.77 25.12 33.05 25.1 33.31 25.08 33.56 25.06 33.8 25.05 34.03 25.04 34.26 25.03 34.48 25.05 34.71 25.07 34.94 25.11 35.19 25.17 35.44 25.26 35.71 25.36 36 25.5 36.29 25.66 36.56 25.84 36.8 26.04 37.03 26.25 37.24 26.47 37.44 26.7 37.61 26.93 37.78 27.16 37.93 27.4 38.06 27.62 38.19 27.85 38.3 28.06 38.41 28.25 38.51 28.43 38.6 28.59 38.69 28.73 38.77 28.84 38.85 28.93 38.92 28.98 39 29 39.25 29.06 39.5 29.1 39.75 29.13 40 29.16 40.25 29.17 40.5 29.16 40.75 29.15 41 29.12 41.25 29.09 41.5 29.04 41.75 28.98 42 28.91 42.25 28.82 42.5 28.73 42.75 28.62 43 28.5 43.24 28.49 43.48 28.47 43.7 28.43 43.91 28.38 44.1 28.3 44.29 28.22 44.46 28.12 44.62 28 44.78 27.87 44.91 27.72 45.04 27.55 45.16 27.38 45.26 27.18 45.35 26.97 45.43 26.74 45.5 26.5 45.71 26 45.88 25.53 46.01 25.11 46.11 24.72 46.18 24.35 46.22 24.01 46.22 23.69 46.2 23.39 46.14 23.1 46.06 22.81 45.96 22.53 45.82 22.25 45.67 21.97 45.49 21.67 45.29 21.37 45.07 21.04 44.83 20.7 44.57 20.33 44.29 19.93 44 19.5 40 14 39.8 13.63 39.59 13.27 39.37 12.91 39.12 12.56 38.87 12.22 38.59 11.89 38.3 11.57 38 11.25 37.68 10.94 37.34 10.64 36.99 10.35 36.62 10.06 36.24 9.79 35.84 9.52 35.43 9.25 35 9 36 3.5 35.56 3.51 35.13 3.54 34.71 3.59 34.28 3.66 33.86 3.74 33.45 3.85 33.03 3.98 32.62 4.12 32.22 4.29 31.82 4.48 31.42 4.68 31.03 4.91 30.64 5.15 30.26 5.41 29.88 5.7 29.5 6 28.5 7.5 Z M17.5 40.5 L16 37 15.84 36.43 15.7 35.86 15.56 35.28 15.45 34.7 15.34 34.12 15.25 33.54 15.17 32.95 15.11 32.36 15.06 31.77 15.03 31.18 15.01 30.59 15 30 15.01 29.41 15.03 28.82 15.06 28.23 15.11 27.64 15.17 27.05 15.25 26.46 15.34 25.88 15.45 25.3 15.56 24.72 15.7 24.14 15.84 23.57 16 23 20 16.5 21 15 24 13 26 12 25.56 12.07 25.13 12.15 24.71 12.24 24.28 12.34 23.86 12.46 23.45 12.59 23.03 12.72 22.62 12.88 22.22 13.04 21.82 13.21 21.42 13.4 21.03 13.59 20.64 13.8 20.26 14.02 19.88 14.26 19.5 14.5 18 16 17.63 16.38 17.27 16.77 16.93 17.16 16.59 17.56 16.27 17.97 15.96 18.39 15.66 18.82 15.38 19.25 15.1 19.69 14.84 20.14 14.58 20.6 14.34 21.06 14.12 21.54 13.9 22.02 13.69 22.5 13.5 23 13.38 23.43 13.27 23.85 13.16 24.28 13.06 24.71 12.98 25.15 12.9 25.58 12.83 26.02 12.77 26.46 12.72 26.9 12.67 27.34 12.64 27.78 12.61 28.22 12.6 28.66 12.59 29.1 12.59 29.55 12.6 29.99 12.62 30.43 12.65 30.87 12.68 31.31 12.73 31.75 12.78 32.19 12.85 32.63 12.92 33.07 13 33.5 13.1 33.84 13.22 34.17 13.34 34.5 13.46 34.83 13.6 35.15 13.74 35.47 13.89 35.79 14.05 36.1 14.22 36.41 14.39 36.72 14.57 37.02 14.75 37.32 14.95 37.61 15.15 37.9 15.36 38.18 15.57 38.46 15.79 38.74 16.02 39.01 16.25 39.27 16.49 39.53 16.73 39.78 16.98 40.03 17.24 40.27 17.5 40.5 Z M36.5 17 L36.49 16.64 36.45 16.3 36.38 15.98 36.28 15.69 36.16 15.42 36.01 15.17 35.83 14.95 35.62 14.75 35.39 14.57 35.13 14.42 34.85 14.29 34.53 14.19 34.19 14.11 33.82 14.05 33.42 14.01 33 14 33.5 15.5 33.56 15.68 33.63 15.85 33.71 16.01 33.78 16.16 33.86 16.29 33.95 16.41 34.03 16.53 34.12 16.62 34.22 16.71 34.32 16.79 34.42 16.85 34.53 16.91 34.64 16.95 34.76 16.98 34.88 16.99 35 17 36.5 17 Z M51 42.5 L51 17 56.5 17 56.5 27 67 27 67 17 72.5 17 72.5 42.5 67 42.5 67 32 56.5 32 56.5 42.5 51 42.5 Z M78 42.5 L78 17 94.5 17 94.5 22 83.5 22 83.5 27.5 93.5 27.5 93.5 32 83.5 32 83.5 37.5 94.5 37.5 94.5 42.5 78 42.5 Z M96 42.5 L105 29.5 96.5 17 103 17 109 26 114.5 17 120.5 17 112.5 29.5 121.5 42.5 114.5 42.5 108.5 33.5 102.5 42.5 96 42.5 Z M96 42.5 Z"/> </svg></div>
   <div id="headerAuthBox" class="auth-box">
-    <button class="icon-btn" id="installAppBtn" onclick="window.triggerInstallPrompt()" title="Install Chex as an app" aria-label="Install Chex as an app" style="display:none;"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3"/></svg></button>
-    <button class="icon-btn" id="openSettingsBtn" title="Settings" aria-label="Settings" aria-haspopup="dialog"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg></button>
+    <button class="icon-btn" id="installAppBtn" onclick="window.triggerInstallPrompt()" title="Install Chex as an app" aria-label="Install Chex as an app" style="display:none;"><svg class="ic" aria-hidden="true"><use href="#i-download"/></svg></button>
+    <button class="icon-btn" id="openSettingsBtn" title="Settings" aria-label="Settings" aria-haspopup="dialog"><svg class="ic" aria-hidden="true"><use href="#i-settings"/></svg></button>
     <div class="auth-user" title="Your username">
-      <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
-      <span id="authUsernameDisplay">Guest</span>
+      <svg class="ic" aria-hidden="true"><use href="#i-user"/></svg>
+      <span id="authUsernameDisplay"></span>
     </div>
     <button class="btn sm primary" id="googleSignInBtn">Sign in</button>
     <button class="btn sm" id="googleSignOutBtn" style="display:none;">Sign out</button>
@@ -122,31 +178,32 @@
     <!-- Setup flow -->
     <section class="card" id="setupCard" aria-label="New game">
       <div class="tabs" id="modeTabBar" role="tablist" aria-label="Game mode">
-        <button class="tab active" id="modeOfflineBtn" role="tab" aria-selected="true"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8M12 17v4"/></svg>Offline</button>
-        <button class="tab" id="modeTabComputerBtn" role="tab" aria-selected="false"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="8" width="16" height="12" rx="3"/><path d="M12 8V4M9 13v2M15 13v2M2 13v2M22 13v2"/></svg>Computer</button>
-        <button class="tab" id="modeTabOnlineBtn" role="tab" aria-selected="false"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="false"><circle cx="12" cy="12" r="10"/><path d="M2 12h20M12 2a15 15 0 0 1 0 20 15 15 0 0 1 0-20"/></svg>Online</button>
-        <button class="tab" id="showGameHistoryBtn" role="tab" aria-selected="false"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></svg>History</button>
+        <button class="tab active" id="modeOfflineBtn" role="tab" aria-selected="true"><svg class="ic" aria-hidden="true"><use href="#i-monitor"/></svg>Offline</button>
+        <button class="tab" id="modeTabComputerBtn" role="tab" aria-selected="false"><svg class="ic" aria-hidden="true"><use href="#i-bot"/></svg>Computer</button>
+        <button class="tab" id="modeTabOnlineBtn" role="tab" aria-selected="false"><svg class="ic" aria-hidden="true"><use href="#i-globe"/></svg>Online</button>
+        <button class="tab" id="showGameHistoryBtn" role="tab" aria-selected="false"><svg class="ic" aria-hidden="true"><use href="#i-history"/></svg>History</button>
       </div>
 
       <!-- Online -->
       <div class="setup-step" id="stepMode" style="display:none">
         <div class="status-body">
           <div class="field">
-            <label class="section-label" for="connIdInput">Challenge a friend</label>
-            <input type="text" id="connIdInput" class="text-input" placeholder="Opponent’s username" autocomplete="off" autocapitalize="none" spellcheck="false">
+            <label class="section-label" for="connIdInput">Opponent</label>
+            <input type="text" id="connIdInput" class="text-input" placeholder="Username" autocomplete="off" autocapitalize="none" spellcheck="false">
           </div>
-          <fieldset class="variant-grid"><legend class="section-label">Variants</legend>
-            <label class="variant-tile"><input type="checkbox" id="diceChessToggle"><span class="vt-icon"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="2" width="20" height="20" rx="3"/><circle cx="8" cy="8" r="1.5" fill="currentColor"/><circle cx="16" cy="8" r="1.5" fill="currentColor"/><circle cx="8" cy="16" r="1.5" fill="currentColor"/><circle cx="16" cy="16" r="1.5" fill="currentColor"/><circle cx="12" cy="12" r="1.5" fill="currentColor"/></svg></span><span class="vt-text"><b>Dice Chess</b><small>Dice pick your pieces</small></span></label>
-            <label class="variant-tile"><input type="checkbox" id="fogOfWarToggle"><span class="vt-icon"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z"/><path d="M22 22 2 2" stroke-opacity="0.5"/></svg></span><span class="vt-text"><b>Fog of War</b><small>See what you attack</small></span></label>
-            <label class="variant-tile"><input type="checkbox" id="draftModeToggle"><span class="vt-icon"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="12" y1="1" x2="12" y2="23"/><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg></span><span class="vt-text"><b>Draft Mode</b><small>Buy your own army</small></span></label>
-            <label class="variant-tile"><input type="checkbox" id="chess960Toggle"><span class="vt-icon"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 21h12M8 21V10l4-6 4 6v11M9 14h6"/></svg></span><span class="vt-text"><b>Chess960</b><small>Shuffled back rank</small></span></label>
-            <label class="variant-tile"><input type="checkbox" id="identityTheftToggle"><span class="vt-icon"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><ellipse cx="8" cy="12" rx="3.5" ry="2.5"/><ellipse cx="16" cy="12" rx="3.5" ry="2.5"/><path d="M11.5 12h1"/><path d="M2 10c1-3 4-4 6-4s3 1 4 1 2-1 4-1 5 1 6 4"/></svg></span><span class="vt-text"><b>Identity Theft</b><small>Steal piece powers</small></span></label>
-            <label class="variant-tile"><input type="checkbox" id="handAndBrainToggle"><span class="vt-icon"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5a3 3 0 1 0-5.997.125 4 4 0 0 0-2.526 5.77 4 4 0 0 0 .556 6.588A4 4 0 1 0 12 18Z"/><path d="M12 5a3 3 0 1 1 5.997.125 4 4 0 0 1 2.526 5.77 4 4 0 0 1-.556 6.588A4 4 0 1 1 12 18Z"/><path d="M15 13a4.5 4.5 0 0 0-3-4"/><path d="M17.599 6.5a3 3 0 0 0 .399-1.375"/><path d="M9 13a4.5 4.5 0 0 1 3-4"/><path d="M6.401 6.5a3 3 0 0 1-.399-1.375"/></svg></span><span class="vt-text"><b>Hand and Brain</b><small>Engine picks a piece</small></span></label>
-            <div class="variant-extra"><label for="identityTheftMode">Captured powers</label>
-              <select id="identityTheftMode" class="select-input"><option value="steal">Steal: replace its own</option><option value="append">Append: add to its own</option></select>
+          <div class="variant-grid" role="group" aria-label="Variants">
+            <div class="label-row"><span class="section-label">Variants</span><span class="variant-hint" aria-live="polite"></span></div>
+            <label class="variant-tile" title="Dice Chess: Dice pick which pieces can move" data-hint="Dice pick which pieces can move"><input type="checkbox" id="diceChessToggle" aria-label="Dice Chess"><svg class="ic" aria-hidden="true"><use href="#i-dices"/></svg><b>Dice</b></label>
+            <label class="variant-tile" title="Fog of War: You only see what you attack" data-hint="You only see what you attack"><input type="checkbox" id="fogOfWarToggle" aria-label="Fog of War"><svg class="ic" aria-hidden="true"><use href="#i-cloud-fog"/></svg><b>Fog</b></label>
+            <label class="variant-tile" title="Draft Mode: Buy your own army" data-hint="Buy your own army"><input type="checkbox" id="draftModeToggle" aria-label="Draft Mode"><svg class="ic" aria-hidden="true"><use href="#i-coins"/></svg><b>Draft</b></label>
+            <label class="variant-tile" title="Chess960: Shuffled back rank" data-hint="Shuffled back rank"><input type="checkbox" id="chess960Toggle" aria-label="Chess960"><svg class="ic" aria-hidden="true"><use href="#i-shuffle"/></svg><b>Chess960</b></label>
+            <label class="variant-tile" title="Identity Theft: Captures steal powers" data-hint="Captures steal powers"><input type="checkbox" id="identityTheftToggle" aria-label="Identity Theft"><svg class="ic" aria-hidden="true"><use href="#i-venetian-mask"/></svg><b>Identity</b></label>
+            <label class="variant-tile" title="Hand and Brain: Engine picks the piece type" data-hint="Engine picks the piece type"><input type="checkbox" id="handAndBrainToggle" aria-label="Hand and Brain"><svg class="ic" aria-hidden="true"><use href="#i-brain"/></svg><b>Brain</b></label>
+            <div class="variant-extra"><label for="identityTheftMode">Captured power</label>
+              <select id="identityTheftMode" class="select-input"><option value="steal">Replaces its own</option><option value="append">Adds to its own</option></select>
             </div>
-          </fieldset>
-          <div class="btn-row"><button class="btn primary lg" id="sendChallengeBtn">Send challenge</button><button class="btn lg" id="inviteLinkBtn">Invite link</button></div>
+          </div>
+          <div class="btn-row"><button class="btn primary lg" id="sendChallengeBtn">Challenge</button><button class="btn lg" id="inviteLinkBtn">Invite link</button></div>
         </div>
       </div>
 
@@ -158,17 +215,17 @@
             <div class="bot-info"><div class="bot-title"><b id="botName"></b><span class="bot-elo" id="botElo"></span></div><div class="bot-about" id="botAbout"></div></div>
           </div>
           <div class="bot-grid" id="botGrid" role="radiogroup" aria-label="Opponents"></div>
-          <label class="field"><span class="section-label">Or set your own rating</span>
+          <label class="rating-row"><span class="section-label">Rating</span>
             <input type="range" class="elo-slider" id="botEloSlider" step="10">
           </label>
           <div class="field">
-            <div class="section-label">Time control</div>
+            <div class="section-label">Time</div>
             <select id="clockSelectBot" style="display:none;"><option value="0|0">Unlimited</option><option value="5|0">5 min</option><option value="10|0">10 min</option><option value="10|5">10+5</option></select>
             <div class="time-control-grid four" id="tcGridBot">
-              <button type="button" class="tc-btn active" data-val="0|0">No limit</button>
-              <button type="button" class="tc-btn" data-val="5|0">5 min</button>
-              <button type="button" class="tc-btn" data-val="10|0">10 min</button>
-              <button type="button" class="tc-btn" data-val="10|5">10+5</button>
+              <button type="button" class="tc-btn active" data-val="0|0" title="Unlimited" aria-label="Unlimited"><svg class="ic" aria-hidden="true"><use href="#i-infinity"/></svg></button>
+              <button type="button" class="tc-btn" data-val="5|0" title="5 minutes" aria-label="5 minutes">5 min</button>
+              <button type="button" class="tc-btn" data-val="10|0" title="10 minutes" aria-label="10 minutes">10 min</button>
+              <button type="button" class="tc-btn" data-val="10|5" title="10 minutes plus 5 seconds a move" aria-label="10 minutes plus 5 seconds a move">10+5</button>
             </div>
           </div>
           <div class="bot-options">
@@ -199,8 +256,8 @@
       <!-- Offline -->
       <div class="setup-step" id="stepOfflineVariants">
         <div class="status-body">
-          <div class="dlg-field">
-            <div class="section-label">Time control</div>
+          <div class="field">
+            <div class="section-label">Time</div>
             <select id="clockSelectOffline" style="display:none;">
               <option value="0|0">Unlimited (0+0)</option>
               <option value="3|0">Blitz 3+0</option>
@@ -210,41 +267,32 @@
               <option value="custom">Custom...</option>
             </select>
             <div class="time-control-grid" id="tcGridOffline">
-              <button type="button" class="tc-btn active" data-val="0|0">Unlimited</button>
-              <button type="button" class="tc-btn" data-val="3|0">3 min</button>
-              <button type="button" class="tc-btn" data-val="5|0">5 min</button>
-              <button type="button" class="tc-btn" data-val="10|0">10 min</button>
-              <button type="button" class="tc-btn" data-val="10|5">10+5</button>
-              <button type="button" class="tc-btn" data-val="custom">Custom</button>
+              <button type="button" class="tc-btn active" data-val="0|0" title="Unlimited" aria-label="Unlimited"><svg class="ic" aria-hidden="true"><use href="#i-infinity"/></svg></button>
+              <button type="button" class="tc-btn" data-val="3|0" title="3 minutes" aria-label="3 minutes">3 min</button>
+              <button type="button" class="tc-btn" data-val="5|0" title="5 minutes" aria-label="5 minutes">5 min</button>
+              <button type="button" class="tc-btn" data-val="10|0" title="10 minutes" aria-label="10 minutes">10 min</button>
+              <button type="button" class="tc-btn" data-val="10|5" title="10 minutes plus 5 seconds a move" aria-label="10 minutes plus 5 seconds a move">10+5</button>
+              <button type="button" class="tc-btn" data-val="custom" title="Custom time" aria-label="Custom time"><svg class="ic" aria-hidden="true"><use href="#i-sliders-horizontal"/></svg></button>
             </div>
           </div>
           
-          <div id="customClockUIOffline" style="display:none; flex-direction:column; gap:6px;">
-            <div class="custom-clock-row">
-              <span>White:</span>
-              <input type="number" id="wTimeOff" placeholder="Min" class="custom-clock-input" min="0">
-              <span style="flex:0;color:var(--dim)">+</span>
-              <input type="number" id="wIncOff" placeholder="Sec" class="custom-clock-input" min="0">
-            </div>
-            <div class="custom-clock-row">
-              <span>Black:</span>
-              <input type="number" id="bTimeOff" placeholder="Min" class="custom-clock-input" min="0">
-              <span style="flex:0;color:var(--dim)">+</span>
-              <input type="number" id="bIncOff" placeholder="Sec" class="custom-clock-input" min="0">
+          <div id="customClockUIOffline" class="custom-clock" style="display:none;">
+            <div class="custom-side"><i class="side-dot w" title="White"></i><input type="number" inputmode="numeric" id="wTimeOff" placeholder="min" aria-label="White, minutes" class="custom-clock-input" min="0"><span>+</span><input type="number" inputmode="numeric" id="wIncOff" placeholder="sec" aria-label="White, seconds added a move" class="custom-clock-input" min="0"></div>
+            <div class="custom-side"><i class="side-dot b" title="Black"></i><input type="number" inputmode="numeric" id="bTimeOff" placeholder="min" aria-label="Black, minutes" class="custom-clock-input" min="0"><span>+</span><input type="number" inputmode="numeric" id="bIncOff" placeholder="sec" aria-label="Black, seconds added a move" class="custom-clock-input" min="0"></div>
+          </div>
+          <div class="variant-grid" role="group" aria-label="Variants">
+            <div class="label-row"><span class="section-label">Variants</span><span class="variant-hint" aria-live="polite"></span></div>
+            <label class="variant-tile" title="Dice Chess: Dice pick which pieces can move" data-hint="Dice pick which pieces can move"><input type="checkbox" id="diceChessToggleOffline" aria-label="Dice Chess"><svg class="ic" aria-hidden="true"><use href="#i-dices"/></svg><b>Dice</b></label>
+            <label class="variant-tile" title="Draft Mode: Buy your own army" data-hint="Buy your own army"><input type="checkbox" id="draftModeToggleOffline" aria-label="Draft Mode"><svg class="ic" aria-hidden="true"><use href="#i-coins"/></svg><b>Draft</b></label>
+            <label class="variant-tile" title="Chess960: Shuffled back rank" data-hint="Shuffled back rank"><input type="checkbox" id="chess960ToggleOffline" aria-label="Chess960"><svg class="ic" aria-hidden="true"><use href="#i-shuffle"/></svg><b>Chess960</b></label>
+            <label class="variant-tile" title="Identity Theft: Captures steal powers" data-hint="Captures steal powers"><input type="checkbox" id="identityTheftToggleOffline" aria-label="Identity Theft"><svg class="ic" aria-hidden="true"><use href="#i-venetian-mask"/></svg><b>Identity</b></label>
+            <label class="variant-tile" title="Hand and Brain: Engine picks the piece type" data-hint="Engine picks the piece type"><input type="checkbox" id="handAndBrainToggleOffline" aria-label="Hand and Brain"><svg class="ic" aria-hidden="true"><use href="#i-brain"/></svg><b>Brain</b></label>
+            <div class="variant-extra"><label for="identityTheftModeOffline">Captured power</label>
+              <select id="identityTheftModeOffline" class="select-input"><option value="steal">Replaces its own</option><option value="append">Adds to its own</option></select>
             </div>
           </div>
-          <fieldset class="variant-grid"><legend class="section-label">Variants</legend>
-            <label class="variant-tile"><input type="checkbox" id="diceChessToggleOffline"><span class="vt-icon"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="2" width="20" height="20" rx="3"/><circle cx="8" cy="8" r="1.5" fill="currentColor"/><circle cx="16" cy="8" r="1.5" fill="currentColor"/><circle cx="8" cy="16" r="1.5" fill="currentColor"/><circle cx="16" cy="16" r="1.5" fill="currentColor"/><circle cx="12" cy="12" r="1.5" fill="currentColor"/></svg></span><span class="vt-text"><b>Dice Chess</b><small>Dice pick your pieces</small></span></label>
-            <label class="variant-tile"><input type="checkbox" id="draftModeToggleOffline"><span class="vt-icon"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="12" y1="1" x2="12" y2="23"/><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg></span><span class="vt-text"><b>Draft Mode</b><small>Buy your own army</small></span></label>
-            <label class="variant-tile"><input type="checkbox" id="chess960ToggleOffline"><span class="vt-icon"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 21h12M8 21V10l4-6 4 6v11M9 14h6"/></svg></span><span class="vt-text"><b>Chess960</b><small>Shuffled back rank</small></span></label>
-            <label class="variant-tile"><input type="checkbox" id="identityTheftToggleOffline"><span class="vt-icon"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><ellipse cx="8" cy="12" rx="3.5" ry="2.5"/><ellipse cx="16" cy="12" rx="3.5" ry="2.5"/><path d="M11.5 12h1"/><path d="M2 10c1-3 4-4 6-4s3 1 4 1 2-1 4-1 5 1 6 4"/></svg></span><span class="vt-text"><b>Identity Theft</b><small>Steal piece powers</small></span></label>
-            <label class="variant-tile"><input type="checkbox" id="handAndBrainToggleOffline"><span class="vt-icon"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5a3 3 0 1 0-5.997.125 4 4 0 0 0-2.526 5.77 4 4 0 0 0 .556 6.588A4 4 0 1 0 12 18Z"/><path d="M12 5a3 3 0 1 1 5.997.125 4 4 0 0 1 2.526 5.77 4 4 0 0 1-.556 6.588A4 4 0 1 1 12 18Z"/><path d="M15 13a4.5 4.5 0 0 0-3-4"/><path d="M17.599 6.5a3 3 0 0 0 .399-1.375"/><path d="M9 13a4.5 4.5 0 0 1 3-4"/><path d="M6.401 6.5a3 3 0 0 1-.399-1.375"/></svg></span><span class="vt-text"><b>Hand and Brain</b><small>Engine picks a piece</small></span></label>
-            <div class="variant-extra"><label for="identityTheftModeOffline">Captured powers</label>
-              <select id="identityTheftModeOffline" class="select-input"><option value="steal">Steal: replace its own</option><option value="append">Append: add to its own</option></select>
-            </div>
-          </fieldset>
           <div class="btn-row">
-            <button class="btn primary lg" id="playBtn" onclick="window.app.startGameNormal()">Start game</button>
+            <button class="btn primary lg" id="playBtn" onclick="window.app.startGameNormal()">Play</button>
             <button class="btn lg" id="startFromPosBtn" onclick="window.app.startGameFromCurrent()">From this position</button>
           </div>
         </div>
@@ -257,7 +305,7 @@
 
       <!-- Waiting for host -->
       <div class="setup-step" id="stepWaitHost" style="display:none">
-        <div class="status-body"><div class="empty-state">Waiting for the host to start the game...</div></div>
+        <div class="status-body"><div class="empty-state">Waiting for the host</div></div>
       </div>
     </section>
 
@@ -268,9 +316,9 @@
         <div class="btn-row">
           <button class="btn danger" id="resignBtn" onclick="window.app.resignGame()" style="display:none;">Resign</button>
           <button class="btn" id="drawBtn" onclick="window.app.offerDraw()" style="display:none;">Draw</button>
-          <button class="btn" id="undoBtn" onclick="undoMove()" style="display:none;"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7v6h6"/><path d="M21 17a9 9 0 0 0-9-9 9 9 0 0 0-6 2.3L3 13"/></svg>Undo</button>
-          <button class="btn primary" id="rematchBtnStatus" onclick="window.app.rematch()" style="display:none;"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M17 1l4 4-4 4"/><path d="M3 11V9a4 4 0 0 1 4-4h14"/><path d="M7 23l-4-4 4-4"/><path d="M21 13v2a4 4 0 0 1-4 4H3"/></svg>Rematch</button>
-          <button class="btn" id="returnToMenuBtn" onclick="window.app.goToMenu()" style="display:none;"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>Menu</button>
+          <button class="btn" id="undoBtn" onclick="undoMove()" style="display:none;"><svg class="ic" aria-hidden="true"><use href="#i-undo-2"/></svg>Undo</button>
+          <button class="btn primary" id="rematchBtnStatus" onclick="window.app.rematch()" style="display:none;"><svg class="ic" aria-hidden="true"><use href="#i-repeat-2"/></svg>Rematch</button>
+          <button class="btn" id="returnToMenuBtn" onclick="window.app.goToMenu()" style="display:none;"><svg class="ic" aria-hidden="true"><use href="#i-house"/></svg>Menu</button>
         </div>
       </div>
     </section>
@@ -283,27 +331,27 @@
     <section class="card hist-card" aria-label="Moves">
       <div class="card-hd">
         <span class="card-hd-title">Moves</span>
-        <select id="branchSelect" class="select-input" aria-label="Variation" style="display:none; max-width:150px;"></select>
+        <div class="opening-name" id="openingName" hidden><b></b><span></span></div>
+        <select id="branchSelect" class="select-input" aria-label="Variation" style="display:none;"></select>
       </div>
-      <div class="opening-name" id="openingName" hidden><b></b><span></span></div>
       <div class="hist-body" id="histBody"></div>
       <div class="hist-footer">
-        <button class="hist-nav-btn" id="histFirstBtn" title="First move" aria-label="First move"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m17 18-6-6 6-6M7 6v12"/></svg></button>
-        <button class="hist-nav-btn" id="histPrevBtn" title="Previous move" aria-label="Previous move"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg></button>
-        <button class="hist-nav-btn" id="histNextBtn" title="Next move" aria-label="Next move"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></button>
-        <button class="hist-nav-btn" id="histLastBtn" title="Latest move" aria-label="Latest move"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m7 18 6-6-6-6M17 6v12"/></svg></button>
+        <button class="hist-nav-btn" id="histFirstBtn" title="First move" aria-label="First move"><svg class="ic" aria-hidden="true"><use href="#i-chevron-first"/></svg></button>
+        <button class="hist-nav-btn" id="histPrevBtn" title="Previous move" aria-label="Previous move"><svg class="ic" aria-hidden="true"><use href="#i-chevron-left"/></svg></button>
+        <button class="hist-nav-btn" id="histNextBtn" title="Next move" aria-label="Next move"><svg class="ic" aria-hidden="true"><use href="#i-chevron-right"/></svg></button>
+        <button class="hist-nav-btn" id="histLastBtn" title="Latest move" aria-label="Latest move"><svg class="ic" aria-hidden="true"><use href="#i-chevron-last"/></svg></button>
         <span class="hist-gap"></span>
-        <button class="hist-nav-btn" id="flipBoardBtn" title="Flip board" aria-label="Flip board"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 16 4 4 4-4M7 20V4M21 8l-4-4-4 4M17 4v16"/></svg></button>
-        <button class="hist-nav-btn hist-clear-btn" id="histClearBtn" title="Clear board and start again" aria-label="Clear board and start again"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2M10 11v6M14 11v6"/></svg></button>
-      </div>
-    </section>
-
-    <section class="card" id="importExportCard" aria-label="Import and export">
-      <div class="tool-row">
-          <button class="tool-btn" id="importBtn" onclick="document.getElementById('importOv').classList.add('show')" title="Import FEN/PGN"><svg viewBox="0 0 24 24" width="16" height="16" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg> Import</button>
-          <button class="tool-btn" id="copyFenBtn" onclick="triggerExportFen()" title="Copy FEN"><svg viewBox="0 0 24 24" width="16" height="16" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path></svg> FEN</button>
-          <button class="tool-btn" onclick="triggerExportPgn()" title="Copy PGN"><svg viewBox="0 0 24 24" width="16" height="16" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path></svg> PGN</button>
-          <button class="tool-btn" id="editBoardBtn" onclick="window.app.toggleBoardEditor()" title="Edit Board"><svg viewBox="0 0 24 24" width="16" height="16" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path><path d="M18.5 2.5a2.121 2.121 0 1 1 3 3L12 15l-4 1 1-4z"></path></svg> <span id="editBtnText">Edit</span></button>
+        <button class="hist-nav-btn" id="flipBoardBtn" title="Flip board" aria-label="Flip board"><svg class="ic" aria-hidden="true"><use href="#i-arrow-up-down"/></svg></button>
+        <div class="more" id="importExportCard">
+          <button class="hist-nav-btn" id="moreBtn" title="More" aria-label="More" aria-haspopup="true" aria-expanded="false"><svg class="ic" aria-hidden="true"><use href="#i-ellipsis"/></svg></button>
+          <div class="menu" id="moreMenu" hidden>
+          <button class="menu-item" id="importBtn" onclick="document.getElementById('importOv').classList.add('show')"><svg class="ic" aria-hidden="true"><use href="#i-file-down"/></svg>Import</button>
+          <button class="menu-item" id="editBoardBtn" onclick="window.app.toggleBoardEditor()"><svg class="ic" aria-hidden="true"><use href="#i-square-pen"/></svg>Edit board</button>
+          <button class="menu-item" id="copyFenBtn" onclick="triggerExportFen()"><svg class="ic" aria-hidden="true"><use href="#i-copy"/></svg>Copy FEN</button>
+          <button class="menu-item" id="copyPgnBtn" onclick="triggerExportPgn()"><svg class="ic" aria-hidden="true"><use href="#i-clipboard-list"/></svg>Copy PGN</button>
+          <button class="menu-item" id="histClearBtn"><svg class="ic" aria-hidden="true"><use href="#i-rotate-ccw"/></svg>Reset board</button>
+          </div>
+        </div>
       </div>
     </section>
     </div>
@@ -324,7 +372,7 @@
     <!-- Settings -->
     <div class="overlay" id="settingsOv" data-dismiss>
       <div class="promo-dlg dlg-left settings-dlg" role="dialog" aria-modal="true" aria-labelledby="settingsTitle">
-        <div class="dlg-head"><h3 id="settingsTitle">Settings</h3><button class="icon-btn" data-close aria-label="Close settings"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg></button></div>
+        <div class="dlg-head"><h3 id="settingsTitle">Settings</h3><button class="icon-btn" data-close aria-label="Close settings"><svg class="ic" aria-hidden="true"><use href="#i-x"/></svg></button></div>
         <div class="dlg-scroll">
         <div class="section-label">Board</div>
         <div class="board-swatches" id="boardSwatches" role="radiogroup" aria-label="Board colours"><button type="button" class="board-swatch" role="radio" aria-checked="false" data-board="blue" style="--l:#e4ebf3;--d:#6a8cb4"><span class="bs-tile" aria-hidden="true"></span>Blue</button><button type="button" class="board-swatch" role="radio" aria-checked="false" data-board="green" style="--l:#ebecd0;--d:#739552"><span class="bs-tile" aria-hidden="true"></span>Green</button><button type="button" class="board-swatch" role="radio" aria-checked="false" data-board="walnut" style="--l:#f0d9b5;--d:#b58863"><span class="bs-tile" aria-hidden="true"></span>Walnut</button><button type="button" class="board-swatch" role="radio" aria-checked="false" data-board="slate" style="--l:#dcdfe4;--d:#808893"><span class="bs-tile" aria-hidden="true"></span>Slate</button><button type="button" class="board-swatch" role="radio" aria-checked="false" data-board="plum" style="--l:#e9e0ef;--d:#9279ab"><span class="bs-tile" aria-hidden="true"></span>Plum</button><button type="button" class="board-swatch" role="radio" aria-checked="false" data-board="rose" style="--l:#f3e1e8;--d:#b9779a"><span class="bs-tile" aria-hidden="true"></span>Rose</button></div>
@@ -339,22 +387,22 @@
             </button></div>
         <div class="section-label">Play</div>
         <div class="switch-list">
-          <label class="toggle-label switch-row"><span class="sw-text"><b>Sound</b><small>Moves, captures and game end</small></span><input type="checkbox" id="soundToggleBtn" checked></label>
-          <label class="toggle-label switch-row"><span class="sw-text"><b>Legal moves</b><small>Show where a piece can go</small></span><input type="checkbox" id="showHintsToggle" checked></label>
-          <label class="toggle-label switch-row"><span class="sw-text"><b>Premoves</b><small>Line up a move while your opponent thinks</small></span><input type="checkbox" id="premoveToggle" checked></label>
-          <label class="toggle-label switch-row"><span class="sw-text"><b>Best move arrow</b><small>When no game is being played</small></span><input type="checkbox" id="showBestMoveToggle" checked></label>
-          <label class="toggle-label switch-row"><span class="sw-text"><b>Evaluation bar</b><small>When no game is being played</small></span><input type="checkbox" id="showEvalBarToggle" checked></label>
+          <label class="toggle-label switch-row"><span class="sw-text"><b>Sound</b></span><input type="checkbox" id="soundToggleBtn" checked></label>
+          <label class="toggle-label switch-row"><span class="sw-text"><b>Legal moves</b></span><input type="checkbox" id="showHintsToggle" checked></label>
+          <label class="toggle-label switch-row"><span class="sw-text"><b>Premoves</b></span><input type="checkbox" id="premoveToggle" checked></label>
+          <label class="toggle-label switch-row"><span class="sw-text"><b>Best move arrow</b></span><input type="checkbox" id="showBestMoveToggle" checked></label>
+          <label class="toggle-label switch-row"><span class="sw-text"><b>Evaluation bar</b></span><input type="checkbox" id="showEvalBarToggle" checked></label>
         </div>
-        <div class="section-label">Two players on one device</div>
+        <div class="section-label">Board when sharing a device</div>
         <div class="segmented-control" id="passPlaySeg">
             <button class="segmented-btn active" data-val="static">
-              <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M3 15h18M9 3v18"/></svg>Static
+              <svg class="ic" aria-hidden="true"><use href="#i-grid-3x3"/></svg>Static
             </button>
             <button class="segmented-btn" data-val="rotate">
-              <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16"/><path d="M16 16h5v5"/></svg>Rotate
+              <svg class="ic" aria-hidden="true"><use href="#i-refresh-cw"/></svg>Rotate
             </button>
             <button class="segmented-btn" data-val="bothSides">
-              <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2v9"/><path d="m9 8 3 3 3-3"/><path d="M12 22v-9"/><path d="m9 16 3-3 3 3"/></svg>Opposite
+              <svg class="ic" aria-hidden="true"><use href="#i-arrow-down-up"/></svg>Opposite
             </button>
           </div>
         </div>
@@ -373,9 +421,8 @@
     <!-- Import Overlay -->
     <div class="overlay" id="importOv" data-dismiss>
       <div class="promo-dlg dlg-left" role="dialog" aria-modal="true" aria-label="Import a game">
-        <h3>Import a game</h3>
-        <p class="dlg-text">Paste a FEN position or a PGN game.</p>
-        <textarea id="fenPgnInput" class="text-area" aria-label="FEN or PGN" placeholder="Paste FEN or PGN here..."></textarea>
+        <h3>Import</h3>
+                <textarea id="fenPgnInput" class="text-area" aria-label="FEN or PGN" placeholder="Paste FEN or PGN here..."></textarea>
         <div class="btn-row">
           <button class="btn" onclick="document.getElementById('importOv').classList.remove('show'); document.getElementById('fenPgnInput').value=''">Cancel</button>
           <button class="btn primary" onclick="triggerImport()">Import</button>
@@ -394,10 +441,10 @@
     <!-- Challenge Setup Overlay (Time Control + Color, shown after pressing Send Challenge) -->
     <div class="overlay" id="challengeSetupOv" data-dismiss>
       <div class="promo-dlg dlg-left" role="dialog" aria-modal="true" aria-label="Challenge settings">
-        <h3>Challenge settings</h3>
+        <h3>New game</h3>
 
         <div class="dlg-field">
-          <div class="section-label">Time control</div>
+          <div class="section-label">Time</div>
           <select id="clockSelectLobby" style="display:none;">
             <option value="0|0">Unlimited (0+0)</option>
             <option value="3|0">Blitz 3+0</option>
@@ -407,38 +454,28 @@
             <option value="custom">Custom...</option>
           </select>
           <div class="time-control-grid" id="tcGridLobby">
-            <button type="button" class="tc-btn active" data-val="0|0">Unlimited</button>
-            <button type="button" class="tc-btn" data-val="3|0">3 min</button>
-            <button type="button" class="tc-btn" data-val="5|0">5 min</button>
-            <button type="button" class="tc-btn" data-val="10|0">10 min</button>
-            <button type="button" class="tc-btn" data-val="10|5">10+5</button>
-            <button type="button" class="tc-btn" data-val="custom">Custom</button>
-          </div>
+              <button type="button" class="tc-btn active" data-val="0|0" title="Unlimited" aria-label="Unlimited"><svg class="ic" aria-hidden="true"><use href="#i-infinity"/></svg></button>
+              <button type="button" class="tc-btn" data-val="3|0" title="3 minutes" aria-label="3 minutes">3 min</button>
+              <button type="button" class="tc-btn" data-val="5|0" title="5 minutes" aria-label="5 minutes">5 min</button>
+              <button type="button" class="tc-btn" data-val="10|0" title="10 minutes" aria-label="10 minutes">10 min</button>
+              <button type="button" class="tc-btn" data-val="10|5" title="10 minutes plus 5 seconds a move" aria-label="10 minutes plus 5 seconds a move">10+5</button>
+              <button type="button" class="tc-btn" data-val="custom" title="Custom time" aria-label="Custom time"><svg class="ic" aria-hidden="true"><use href="#i-sliders-horizontal"/></svg></button>
+            </div>
         </div>
 
-        <div id="customClockUILobby" style="display:none; flex-direction:column; gap:6px; margin:-6px 0 16px;">
-          <div class="custom-clock-row">
-            <span>White:</span>
-            <input type="number" id="wTimeLobby" placeholder="Min" class="custom-clock-input" min="0">
-            <span style="flex:0;color:var(--dim)">+</span>
-            <input type="number" id="wIncLobby" placeholder="Sec" class="custom-clock-input" min="0">
+        <div id="customClockUILobby" class="custom-clock" style="display:none;">
+            <div class="custom-side"><i class="side-dot w" title="White"></i><input type="number" inputmode="numeric" id="wTimeLobby" placeholder="min" aria-label="White, minutes" class="custom-clock-input" min="0"><span>+</span><input type="number" inputmode="numeric" id="wIncLobby" placeholder="sec" aria-label="White, seconds added a move" class="custom-clock-input" min="0"></div>
+            <div class="custom-side"><i class="side-dot b" title="Black"></i><input type="number" inputmode="numeric" id="bTimeLobby" placeholder="min" aria-label="Black, minutes" class="custom-clock-input" min="0"><span>+</span><input type="number" inputmode="numeric" id="bIncLobby" placeholder="sec" aria-label="Black, seconds added a move" class="custom-clock-input" min="0"></div>
           </div>
-          <div class="custom-clock-row">
-            <span>Black:</span>
-            <input type="number" id="bTimeLobby" placeholder="Min" class="custom-clock-input" min="0">
-            <span style="flex:0;color:var(--dim)">+</span>
-            <input type="number" id="bIncLobby" placeholder="Sec" class="custom-clock-input" min="0">
-          </div>
-        </div>
 
-        <div class="section-label" style="margin-bottom:8px">Your colour</div>
+        <div class="dlg-field"><div class="section-label">Your colour</div>
         <div class="segmented-control" id="lobbyColorSeg">
           <button class="segmented-btn active" data-color="random">Random</button>
           <button class="segmented-btn" data-color="w">White</button>
           <button class="segmented-btn" data-color="b">Black</button>
-        </div>
+        </div></div>
 
-        <div class="btn-row" style="margin-top:18px;">
+        <div class="btn-row dlg-actions">
           <button class="btn" id="cancelChallengeSetupBtn">Cancel</button>
           <button class="btn primary" id="confirmChallengeSetupBtn">Send challenge</button>
         </div>
@@ -449,7 +486,7 @@
     <div class="overlay" id="powerSelectOverlay">
       <div class="promo-dlg" role="dialog" aria-modal="true" aria-label="Keep two powers" style="max-width: 320px;">
         <h3>Keep two powers</h3>
-        <p class="dlg-text">This piece has more than two powers. Pick the two it keeps.</p>
+        <p class="dlg-text">A piece can hold two.</p>
         <div class="promo-row" id="powerSelectContainer" style="flex-wrap: wrap; justify-content: center; margin-bottom: 16px;">
         </div>
         <button class="btn primary block" id="confirmPowerSelectBtn" disabled>Confirm</button>
@@ -459,15 +496,13 @@
     <!-- Challenge Popup (Bottom Right) -->
     <div class="challenge-popup" id="challengePopup" style="display:none;">
       <div class="card-hd">
-        <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-2px;margin-right:6px"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
-        Game Challenge
-      </div>
+        <svg class="ic" aria-hidden="true"><use href="#i-swords"/></svg>Challenge      </div>
       <div class="challenge-body">
         <div class="challenge-sender-row">
           <div class="challenge-avatar" id="challengeSenderAvatar"></div>
           <div>
             <div class="challenge-sender-name" id="challengeSenderName"></div>
-            <div class="challenge-sender-sub">wants to play a game</div>
+            <div class="challenge-sender-sub">wants to play</div>
           </div>
         </div>
         <div class="challenge-details" id="challengeDetailsList"></div>
@@ -508,7 +543,7 @@
 <div id="claimModal" class="modal-backdrop" style="display:none;">
   <div class="card modal-card">
     <h3>Choose your username</h3>
-    <p>Other players will find and challenge you by this name. 6 to 20 letters, numbers, dots or underscores.</p>
+    <p>Friends challenge you by this name. 6 to 20 characters.</p>
     <input type="text" id="claimUsernameInput" class="text-input" placeholder="e.g. chessmaster99" autocomplete="off" spellcheck="false">
     <div id="claimError" class="form-error"></div>
     <button class="btn primary lg block" id="claimSubmitBtn">Claim username</button>

@@ -25,7 +25,7 @@ This project and everyone participating in it is governed by the [Code of Conduc
 
 - **Bug fixes** — correctness issues in the move engine, variants, UI, or multiplayer sync.
 - **New variants** — additional chess variants built on the existing `window.variants` module pattern.
-- **Performance** — rendering, engine communication, or Firebase read/write efficiency improvements.
+- **Performance** — rendering, engine communication, or server efficiency improvements.
 - **Accessibility** — keyboard navigation, screen‑reader support, color‑contrast improvements.
 - **Documentation** — README clarity, inline code comments, this guide.
 - **Design** — new themes, icon/asset improvements, layout refinements.
@@ -48,7 +48,7 @@ python3 server.py
 # open http://localhost:8000
 ```
 
-If you're working on multiplayer or auth features, you will need your own Firebase project — see the **Configuration** section of the [README](README.md) for setup steps. Never commit real production Firebase credentials in a pull request; use a personal test project instead.
+If you're working on multiplayer or auth features, run the server locally, or on your own Cloudflare account — see the **Configuration** section of the [README](README.md) for setup steps. Never commit real production Firebase credentials in a pull request; use a personal test project instead.
 
 ## Branching Model
 

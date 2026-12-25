@@ -30,7 +30,8 @@ window.historyStorage = {
   },
 
   // Removes any saved game older than 7 days, except ones the user has
-  // starred — starring a game is how you keep it around indefinitely.
+  // starred — starring a game is how you keep it around indefinitely — and
+  // ones still waiting to be copied to the player's account.
   // Runs once per session, right after the DB opens (see init() above), so
   // old local game history is cleaned up automatically without the user
   // having to do anything.
@@ -47,7 +48,7 @@ window.historyStorage = {
         const cursor = e.target.result;
         if (!cursor) return; // no resolve here; transaction.oncomplete below handles it
         const game = cursor.value;
-        if (typeof game.date === 'number' && game.date < cutoff && !game.starred) {
+        if (typeof game.date === 'number' && game.date < cutoff && !game.starred && !(game.owner && this.waiting(game))) {
           cursor.delete();
         }
         cursor.continue();
@@ -129,9 +130,16 @@ window.historyStorage = {
     });
   },
 
+  // The games in this browser that belong to whoever is playing now. A guest's games stay
+  // here; signing in moves them to the account, and signing out leaves the account's behind.
+  async mine() {
+    const uid = window.auth.googleUID, games = await this.getGames();
+    return games.filter(g => { const who = g.synced || g.owner; return !who || who === uid; });
+  },
+
   // --- Online copy for signed-in players ---
-  // Online games are saved by the server itself. Games against the computer or on this
-  // device are sent up from here, once each.
+  // An account's online games are saved by the server itself. All others are sent up from
+  // here, once each.
   async api(path, data) {
     const res = await fetch('/api/history' + path, {
       method: data ? 'POST' : 'GET', body: data && JSON.stringify(data),
@@ -141,6 +149,7 @@ window.historyStorage = {
     return res.json();
   },
 
+  waiting(g) { return !g.synced && !(g.isMultiplayer && g.owner); },
   sync() {
     this.syncing = (this.syncing || Promise.resolve()).then(() => this.upload()).catch(err => console.warn('History not synced yet:', err));
     return this.syncing;
@@ -149,7 +158,7 @@ window.historyStorage = {
     const uid = window.auth.googleUID;
     if (!uid) return;
     const playing = !over && window.app.activeGameId;
-    const mine = (await this.getGames()).filter(g => !g.isMultiplayer && g.synced !== uid && g.id !== playing);
+    const mine = (await this.mine()).filter(g => this.waiting(g) && g.id !== playing);
     for (let i = 0; i < mine.length; i += 20) {
       const part = mine.slice(i, i + 20);
       const { saved } = await this.api('', { games: part });
@@ -161,12 +170,11 @@ window.historyStorage = {
   // One page of history, newest first: { games, next }. Signed in, it is the online one,
   // plus anything that so far is only on this device.
   async getPage(before) {
-    const local = await this.getGames();
-    if (!window.auth.isAuthenticated) return { games: local, next: null };
+    if (!window.auth.isAuthenticated) return { games: await this.mine(), next: null };
     await this.sync();
     const page = await this.api(before ? '?before=' + before : '');
     const ids = new Set(page.games.map(g => g.id));
-    const extra = before ? [] : local.filter(g => g.synced !== window.auth.googleUID && !ids.has(g.id) && !g.isMultiplayer);
+    const extra = before ? [] : (await this.mine()).filter(g => this.waiting(g) && !ids.has(g.id));
     return { games: [...page.games.map(g => ({ ...g, online: true })), ...extra].sort((a, b) => b.date - a.date), next: page.next };
   },
   async star(g, starred) {

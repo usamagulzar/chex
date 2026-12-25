@@ -1,5 +1,5 @@
 """Local development server. Run: python server.py, then open http://localhost:8000
-See README.md for tests and deploying the Firebase rules."""
+See README.md for tests. Online play needs the real server: see server/README.md."""
 import http.server
 
 PORT = 8000

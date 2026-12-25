@@ -21,7 +21,7 @@ Object.assign(window.app, {
     multi.cancelInvite();
     const sendBtn = document.getElementById('sendChallengeBtn');
     sendBtn.disabled = false;
-    sendBtn.textContent = 'Send Challenge';
+    sendBtn.textContent = 'Challenge';
     this.leaveWaiting();
   },
 

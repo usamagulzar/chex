@@ -15,31 +15,31 @@ export function db(env) {
   ready ||= env.DB.batch(SCHEMA.map(q => env.DB.prepare(q))).catch(err => { ready = null; throw err; });
   return ready.then(() => env.DB);
 }
+// For what a new visitor waits on: the tables are there except on the very first day
+const quick = (env, ask) => ask(env.DB).catch(err => { if (/no such table/.test(err)) return db(env).then(ask); throw err; });
 
 let secret = null;
 // The key that signs logins: made once, never leaves the database
 export function signingSecret(env) {
   secret ||= (async () => {
+    const read = d => d.prepare("SELECT v FROM settings WHERE k = 'secret'").first();
+    const have = await quick(env, read);
+    if (have) return have.v;
     const d = await db(env);
     const fresh = [...crypto.getRandomValues(new Uint8Array(32))].map(b => b.toString(16).padStart(2, '0')).join('');
     await d.prepare("INSERT OR IGNORE INTO settings VALUES ('secret', ?)").bind(fresh).run();
-    return (await d.prepare("SELECT v FROM settings WHERE k = 'secret'").first()).v;
+    return (await read(d)).v;
   })().catch(err => { secret = null; throw err; });
   return secret;
 }
 
-// Counts guests, 20 at a time, so that most guests cost no database write
-let guests = [];
+// Counts guests: 0, 1, 2... One at a time, so that no name is skipped
 export async function nextGuest(env) {
-  if (!guests.length) {
-    const d = await db(env);
-    const [, { results }] = await d.batch([
-      d.prepare("INSERT OR IGNORE INTO settings VALUES ('guests', '0')"),
-      d.prepare("UPDATE settings SET v = CAST(CAST(v AS INTEGER) + 20 AS TEXT) WHERE k = 'guests' RETURNING CAST(v AS INTEGER) AS n")
-    ]);
-    for (let i = 1; i <= 20; i++) guests.push(results[0].n - i);
-  }
-  return guests.pop();
+  const [, { results }] = await quick(env, d => d.batch([
+    d.prepare("INSERT OR IGNORE INTO settings VALUES ('guests', '0')"),
+    d.prepare("UPDATE settings SET v = CAST(CAST(v AS INTEGER) + 1 AS TEXT) WHERE k = 'guests' RETURNING CAST(v AS INTEGER) AS n")
+  ]));
+  return results[0].n - 1;
 }
 
 export async function getUser(env, uid) {

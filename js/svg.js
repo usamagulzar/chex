@@ -33,3 +33,6 @@ window.SOUND_URLS = {
   capture: 'sounds/capture.mp3',
   end:     'sounds/end.mp3'
 };
+
+// An interface icon from the sheet at the top of index.html
+window.icon = (name, extra = '') => `<svg class="ic ${extra}" aria-hidden="true"><use href="#i-${name}"/></svg>`;

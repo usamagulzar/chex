@@ -13,7 +13,7 @@ Chex is a continuously deployed, single‑branch web application — the version
 
 If you discover a security vulnerability in Chex — including but not limited to:
 
-- Client‑side data exposure (e.g. Firebase security rule gaps allowing unauthorized reads/writes to games, challenges, or user data)
+- Client‑side data exposure (e.g. server gaps allowing unauthorized reads/writes to games, challenges, or user data)
 - Cross‑site scripting (XSS) via move data, chat, usernames, or PGN import
 - Authentication bypass
 - Service Worker cache poisoning
@@ -37,5 +37,5 @@ You are welcome to request credit for a responsibly disclosed finding once a fix
 
 ## Scope Notes
 
-- Chex's client credentials (Firebase Web API key, etc.) are, by design, public — client‑side Firebase API keys are not secrets. The actual security boundary is enforced by **Firebase Security Rules** on Firestore and the Realtime Database. Reports demonstrating that these rules allow unauthorized access, modification, or deletion of another user's game or account data are in scope and appreciated.
+- Chex's client credentials (Firebase Web API key, etc.) are, by design, public — client‑side Firebase API keys are not secrets. The actual security boundary is the server in `server/`, which checks every login, move and request.
 - The bundled Stockfish engine runs entirely sandboxed within the browser's WebAssembly runtime and does not have network or filesystem access.

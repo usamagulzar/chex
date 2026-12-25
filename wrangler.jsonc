@@ -15,8 +15,7 @@
     "MAX_GAMES_PER_DAY": "2500",
     "REGION": "me",
     "FIREBASE_PROJECT": "chex-6369e",
-    "GOOGLE_KEYS_URL": "https://www.googleapis.com/service_accounts/v1/jwk/securetoken@system.gserviceaccount.com",
-    "FIRESTORE_URL": "https://firestore.googleapis.com"
+    "GOOGLE_KEYS_URL": "https://www.googleapis.com/service_accounts/v1/jwk/securetoken@system.gserviceaccount.com"
   },
   // The live address (its DNS record must be "Proxied"), next to the test address
   "routes": [{ "pattern": "chex.usamagulzar.com/*", "zone_name": "usamagulzar.com" }],

@@ -9,7 +9,7 @@
 [![Made with JavaScript](https://img.shields.io/badge/JavaScript-Vanilla%20ES6-f0db4f)](#-tech-stack)
 [![Engine: Stockfish 18 Lite](https://img.shields.io/badge/Engine-Stockfish%2018%20Lite-4d90f0)](#-analysis--engine)
 
-[Play Live](https://usamagulzar.github.io/chex/) · [Report a Bug](https://github.com/usamagulzar/chex/issues) · [Request a Feature](https://github.com/usamagulzar/chex/issues)
+[Play Live](https://chex.usamagulzar.com/) · [Report a Bug](https://github.com/usamagulzar/chex/issues) · [Request a Feature](https://github.com/usamagulzar/chex/issues)
 
 ![Chex preview](preview.png)
 
@@ -37,7 +37,6 @@
 - [Getting Started](#-getting-started)
 - [Configuration](#-configuration)
 - [Tests](#-tests)
-- [Firebase Security Rules](#-firebase-security-rules)
 - [Known Limits](#️-known-limits)
 - [Roadmap](#-roadmap)
 - [Contributing](#-contributing)
@@ -59,7 +58,7 @@ There is no build step, no bundler, and no framework. The entire client ships as
 | **Core Gameplay** | Full legal‑move chess engine (castling, en passant, promotion, check/checkmate/stalemate, threefold repetition, 50‑move rule, insufficient material) |
 | **Offline Play** | Local pass‑and‑play on a single device, with a dedicated offline fallback page and full asset caching via a Service Worker |
 | **Play the Computer** | Twelve characters rated from 250 to full engine strength, each with its own style and openings, or any rating you set. Standard and Chess960 |
-| **Online Multiplayer** | Real‑time challenge → accept → play flow over Firebase, with move sync, resign/draw offers, disconnect handling, and reconnect grace periods |
+| **Online Multiplayer** | Real‑time challenge → accept → play flow. A server on Cloudflare checks every move and keeps the clocks, with resign/draw offers, disconnect handling, and reconnect grace periods |
 | **Invite Links** | Send a friend a link and the game starts when they open it; no username needed |
 | **Premoves & Openings** | Queue your reply during the opponent's turn, and see the name of the opening as you play |
 | **Analysis** | Post‑game and live evaluation using an embedded Stockfish 18 (Lite) WebAssembly engine — evaluation bar, best‑move suggestions, move classification |
@@ -67,7 +66,7 @@ There is no build step, no bundler, and no framework. The entire client ships as
 | **Clocks & Timers** | Configurable time controls with per‑player clocks |
 | **Sound & Visuals** | Move/capture/check audio cues, custom SVG piece sets, animated arrows, and a fully responsive board that scales to any viewport |
 | **Theming** | Multiple built‑in themes — Dark · Blue, Dark · Pink, Light · Blue, Light · Pink — switchable at runtime and persisted locally |
-| **Accounts** | Lightweight username‑based identity with anonymous Firebase authentication — no passwords, no friction |
+| **Accounts** | Play as a guest at once, or sign in with Google to keep a username and your game history on every device |
 | **Installable** | Full Progressive Web App support: manifest, icons for every platform, maskable icons, and app shortcuts |
 | **Six Game Variants** | Chess960, Dice Chess, Fog of War, Draft Mode, Identity Theft, and Hand and Brain — independently toggleable and, in most combinations, stackable |
 
@@ -178,13 +177,9 @@ Engine features are automatically hidden for variants where a standard evaluatio
 
 ## 🌐 Multiplayer
 
-Real‑time online play is powered by **Firebase**:
+Online play runs on Cloudflare's free plan: one Worker, one Durable Object per game, and a D1 database for accounts and game history. The server owns each game. It checks every move, rolls the dice, keeps the clocks, and sends each player only what they may see in Fog of War. See [`server/README.md`](server/README.md).
 
-- **Cloud Firestore** — challenge creation/acceptance and lobby state.
-- **Realtime Database** — live game state, moves, clocks, dice rolls, brain suggestions, and draft placements, synced with millisecond‑level latency.
-- **Firebase Authentication** — anonymous sign‑in paired with a locally chosen username, so there's no account creation friction.
-
-The multiplayer layer includes heartbeat‑based presence detection, a disconnect grace period before a game is forfeited, and automatic cleanup of stale challenges and finished games.
+Signed-in players' games are saved to their account. A guest's games stay in the browser: for 7 days, or for good if starred. Firebase is used only for the Google sign-in window.
 
 ## 📱 Progressive Web App
 
@@ -193,7 +188,7 @@ Chex is a fully spec‑compliant PWA:
 - **Installable** on desktop, Android, and iOS with a complete icon set (16px through 512px, plus maskable variants).
 - **Offline‑first caching** via a versioned Service Worker (`sw.js`): the app shell, styles, scripts, and the Stockfish engine binary are precached, static assets are served cache‑first with background revalidation, and navigations fall back gracefully to a dedicated `offline.html` page when neither the network nor the cache has what's needed.
 - **App shortcuts** for jumping straight into an offline or online game from the OS‑level app icon.
-- Live multiplayer traffic (Firestore/RTDB/Auth) is explicitly excluded from caching so game state is never served stale.
+- Live multiplayer traffic is explicitly excluded from caching so game state is never served stale.
 
 ## 🛠 Tech Stack
 
@@ -202,7 +197,7 @@ Chex is a fully spec‑compliant PWA:
 | UI | Vanilla HTML5, CSS3 (custom properties/theming), JavaScript (ES6+) |
 | Chess Engine (rules) | Custom hand‑written legal‑move engine (`js/engine.js`) |
 | Chess Engine (analysis) | Stockfish 18 Lite, compiled to single‑threaded WebAssembly |
-| Realtime Backend | Firebase (Authentication, Firestore, Realtime Database) |
+| Online play | Cloudflare Workers, Durable Objects, D1 (`server/`) |
 | Offline Support | Service Worker + Web App Manifest (PWA) |
 | Local Dev Server | Python (`server.py`, `http.server`) |
 | Rendering | Inline SVG piece sets and board overlays (`js/svg.js`) |
@@ -221,26 +216,24 @@ chex/
 │   ├── analysis.js            # Post-game analysis, evaluation history
 │   ├── app.js                 # Application state machine & orchestration
 │   ├── audio.js                # Sound effects
-│   ├── auth.js                # Firebase auth & username identity
+│   ├── auth.js                # Guest and Google sign-in
 │   ├── engine.js               # Core legal-move chess engine + Chess960 setup
 │   ├── history.js              # Move history & PGN generation
-│   ├── multiplayer.js          # Real-time Firebase multiplayer layer
+│   ├── multiplayer.js          # Connection to the server
 │   ├── stockfish-18-lite-single.js   # Stockfish engine (WASM loader)
 │   ├── stockfish-18-lite-single.wasm # Stockfish engine binary
 │   ├── svg.js                  # SVG piece/board rendering
 │   ├── timer.js                # Game clocks / time controls
 │   ├── ui.js                    # DOM/UI glue and interaction handling
 │   └── variants.js              # All six game variants (see above)
-├── database.rules.json         # Realtime Database security rules
-├── firebase.json               # Firebase CLI config (rules, emulators)
-├── firestore.rules             # Firestore security rules
 ├── index.html                  # Application entry point
 ├── manifest.json                # PWA manifest
 ├── offline.html                 # Offline fallback page
 ├── preview.png                  # Social/README preview image
+├── server/                      # Online play (Cloudflare Worker)
 ├── server.py                    # Minimal local static file server
 ├── sw.js                        # Service Worker (offline caching)
-└── tests/                       # Engine tests + security rules tests
+└── tests/                       # Engine tests
 ```
 
 ## 🚀 Getting Started
@@ -270,7 +263,7 @@ Select **Play Offline** from the setup screen (or the app shortcut, once install
 
 ### Playing Online
 
-1. Choose a username on first launch (stored locally, backed by anonymous Firebase auth).
+1. Play under the guest name you are given, or sign in with Google to choose a username.
 2. Select **Play Online**, then challenge a friend by username.
 3. Once they accept, the game begins in real time with synced clocks, moves, and any variants you both agreed on.
 
@@ -278,8 +271,8 @@ Select **Play Offline** from the setup screen (or the app shortcut, once install
 
 Chex is designed to be forked and self‑hosted with your own backend:
 
-1. Create a [Firebase](https://firebase.google.com/) project with **Authentication** (Anonymous provider), **Firestore**, and **Realtime Database** enabled.
-2. Replace the `firebaseConfig` object at the top of `js/auth.js` with your own project credentials.
+1. Follow [`server/README.md`](server/README.md) to run the server on your own Cloudflare account.
+2. For Google sign-in, create a [Firebase](https://firebase.google.com/) project with the Google provider, and put its details in `firebaseConfig` at the top of `js/auth.js` and in `FIREBASE_PROJECT` in `wrangler.jsonc`.
 3. Update `manifest.json` (`start_url`, `scope`, `id`) and the canonical URLs in `index.html`'s meta tags if you are hosting under a different path than `/chex/`.
 4. Bump `CACHE_VERSION` in `sw.js` on every deploy that changes cached files, so returning users pick up the update.
 
@@ -291,33 +284,17 @@ Engine tests (move generation, PGN import, Fog of War, timeout rules, FEN checks
 node tests/run-tests.js
 ```
 
-Security rules tests (Firestore and Realtime Database, run in the local Firebase emulator; needs Java):
-
-```bash
-cd tests/rules
-npm install
-npm test
-```
-
-## 🔐 Firebase Security Rules
-
-The Firestore and Realtime Database rules live in `firestore.rules` and `database.rules.json`. Deploy them whenever they change (the challenge flow depends on them):
-
-```bash
-npx firebase-tools login
-npx firebase-tools deploy --only firestore:rules,database --project <your-project-id>
-```
+The server's tests are described in [`server/README.md`](server/README.md).
 
 ## ⚠️ Known Limits
 
-- Games are validated only in the players' browsers. Clocks, dice rolls and moves are written by the clients, so a determined player can cheat, and Fog of War hides pieces only on screen. Fixing that needs a Cloud Function that owns the board and validates each move (Firebase Blaze plan).
-- Challenges are readable by any signed-in user, because the client finds incoming challenges with a query on the target name.
+- In Hand and Brain, the hint comes from the mover's browser; the server only checks that the piece can move.
 - Stockfish.js is GPLv3. If you publish this app, include its licence and an offer of source.
 
 ## 🗺 Roadmap
 
 - [ ] Puzzle / tactics trainer mode
-- [ ] Persistent game history and player statistics
+- [ ] Player statistics
 - [ ] Spectator mode for in‑progress online games
 - [ ] Additional variants (e.g., King of the Hill, Atomic)
 - [ ] Localization / multi‑language support
@@ -331,7 +308,9 @@ Contributions are welcome and appreciated. Please read [`CONTRIBUTING.md`](CONTR
 ## 🙏 Acknowledgments
 
 - **[Stockfish](https://stockfishchess.org/)** — the open‑source chess engine powering all analysis features.
-- **[Firebase](https://firebase.google.com/)** — real‑time backend infrastructure for multiplayer and authentication.
+- **[Firebase](https://firebase.google.com/)** — Google sign‑in.
+- **[Cloudflare](https://www.cloudflare.com/)** — hosting and online play.
+- **[Lucide](https://lucide.dev/)** — interface icons.
 - **Special thanks to Muhammad Faizan Ali** *(BSCS @ SEECS, Class of '29)* — for invaluable thought partnership and contributions throughout the development of this project.
 
 ## 📄 License
