@@ -86,7 +86,13 @@ const gradeIcon = (name, cls = '') => {
     arrow: '<path d="M6.8 12h10m-4-4 4 4-4 4" class="gi-line"/>',
     x: '<path d="m8 8 8 8m0-8-8 8" class="gi-line"/>'
   };
-  const inside = shapes[g.mark] || `<text x="12" y="17.3" text-anchor="middle">${g.mark}</text>`;
+  const n = g.mark.length;
+  // Drawn, not typed: phones have their own idea of font sizes in pictures
+  const signs = {
+    '!': x => `<path d="M${x} 5.9v7.4M${x} 17.6v.1" class="gi-line"/>`,
+    '?': x => `<path d="M${x - 2.6} 8.7a2.65 2.65 0 1 1 4.2 2.3c-1 .7-1.6 1.2-1.6 2.4M${x} 17.6v.1" class="gi-line${n > 1 ? ' mid' : ''}"/>`
+  };
+  const inside = shapes[g.mark] || [...g.mark].map((ch, i) => signs[ch](n === 1 ? 12 : g.mark === '!!' ? 9.6 + i * 4.8 : g.mark === '??' ? 8 + i * 8 : 9 + i * 7)).join('');
   return `<svg class="gi ${cls}" viewBox="0 0 24 24" role="img" aria-label="${g.name}"><circle cx="12" cy="12" r="12" fill="${g.color}"/>${inside}</svg>`;
 };
 
@@ -239,7 +245,7 @@ window.review = {
     let last = 0.5;
     this.scores = positions.map((p, i) => (p.end || (dice && i ? positions[i - 1].playedScore : p.lines?.[0]?.score) || null));
     this.chances = this.scores.map(s => (last = s ? winChance(s) : last));
-    this.accuracy = gameAccuracy(this.chances, this.grades, positions[0].turn);
+    this.accuracy = gameAccuracy(this.grades, positions[0].turn);
     window.app.renderAll();
   },
 
@@ -294,7 +300,7 @@ window.review = {
     if (g.grade === 'forced') return 'The only legal move.';
     if (g.grade === 'book') return this.openingAt(ply) || 'A known opening move.';
     if (g.grade === 'brilliant') return `Gives up the ${PIECE_NAMES[g.gift]}${had ? ` to force mate in ${had}` : ', and it works'}.`;
-    if (g.grade === 'great') return had ? `The only move that forces mate, in ${had}.` : 'The only good move here.';
+    if (g.grade === 'great') return had ? `The only move that forces mate, in ${had}.` : (this.grades[i - 1]?.loss >= 0.1 ? 'Makes the most of the last move.' : 'The only good move here.');
     if (g.isTop) return had ? `Mate in ${had}.` : 'Nothing better here.';
     if (!BAD_GRADES.includes(g.grade)) return best;
     if (next.end?.won || next.lines?.[0]?.score.won) return `It lets the king be taken. ${best}`;

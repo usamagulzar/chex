@@ -233,7 +233,7 @@ console.log('Opening names');
   check('review: mistake', grade(Q, 'd1d5', 'd1d4', cp(30), 'd1d3', cp(25), cp(-130)), 'mistake');
   check('review: blunder', grade(Q, 'd1d5', 'd1d4', cp(30), 'd1d3', cp(25), cp(-400)), 'blunder');
   check('review: the same pawns matter less when winning', grade(Q, 'd1d5', 'd1d4', cp(1500), 'd1d3', cp(1400), cp(1100)), 'excellent');
-  check('review: allowing a quick mate is a blunder', grade(Q, 'd1d5', 'd1d4', cp(-500), 'd1d3', cp(-510), '{ mate: -2 }'), 'blunder');
+  check('review: allowing a quick mate is a blunder', grade(Q, 'd1d5', 'd1d4', cp(-300), 'd1d3', cp(-310), '{ mate: -2 }'), 'blunder');
   check('review: letting a mate go while still winning is a miss', grade(Q, 'd1d5', 'd1d4', '{ mate: 2 }', 'd1d3', cp(400), cp(300)), 'miss');
   check('review: the only good move is great', grade(Q, 'd1d5', 'd1d5', cp(200), 'd1d4', cp(-100), cp(200)), 'great');
   check('review: book', grade(Q, 'd1d5', 'd1d4', cp(30), 'd1d3', cp(25), cp(10), '{ book: true }'), 'book');
@@ -242,10 +242,12 @@ console.log('Opening names');
   check('review: no gift, not brilliant', grade(GIFT, 'd1d5', 'd1d5', cp(200), 'd1d4', cp(150), cp(200)), 'best');
   check('review: not brilliant when winning easily anyway', grade('3rk3/ppp2ppp/8/3p4/8/8/PPP2PPP/3QK2R w - - 0 1', 'd1d5', 'd1d5', cp(1500), 'd1d4', cp(1200), cp(1500)), 'best');
   check('review: an even queen trade is no sacrifice', grade('3qk3/ppp2ppp/8/8/8/8/PPP2PPP/3QK2R w - - 0 1', 'd1d8', 'd1d8', cp(100), 'd1d4', cp(50), cp(100)), 'best');
+  // A real game (Chess.com's review of it: Nxg6 brilliant): the pawn that takes the knight opens the h-file
+  check('review: a knight that throws itself in, with the rook behind the pawn', grade('rnb1kbnr/ppp1p2p/4qpp1/4N2Q/4pP2/2N5/PPPP2PP/R1B1KB1R w KQkq - 2 7', 'e5g6', 'e5g6', cp(200), 'h5h4', cp(-250), cp(190)), 'brilliant');
   check('review: a deeper look after the move corrects the score before it', run(ctx, `(() => {
     const ps = [{ turn: 'b', lines: [{ uci: 'f6d7', score: { cp: 233 } }, { uci: 'e6d7', score: { cp: 724 } }] }, { turn: 'w', lines: [{ uci: 'b3b8', score: { mate: 2 } }] }];
     backUpScores(ps, [{ uci: 'f6d7' }]); return ps[0].lines.map(l => l.uci); })()`), ['e6d7', 'f6d7']);
-  check('review: accuracy of a perfect and a poor side', run(ctx, `(() => { const g = [0, 0.3, 0, 0.2, 0, 0.1].map(loss => ({ loss })); const a = gameAccuracy([.5, .5, .8, .8, 1, 1, 1], g); return [a.w, a.b > 20 && a.b < 60]; })()`), [100, true]);
+  check('review: accuracy of a perfect and a poor side', run(ctx, `(() => { const g = [0, 0.3, 0, 0.2, 0, 0.1].map(loss => ({ loss })); const a = gameAccuracy(g); return [a.w, a.b > 25 && a.b < 55]; })()`), [100, true]);
 }
 
 console.log(`\n${passes} passed, ${failures} failed`);

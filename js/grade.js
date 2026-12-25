@@ -6,7 +6,7 @@
 // game is over. What counts is how much winning chance a move gives away, not how many
 // pawns: a pawn matters in a level game and hardly at all with a queen more.
 //   Limits between the grades: the ones Chess.com publishes for its Game Review.
-//   Winning chance and accuracy: the formulas Lichess publishes (lichess.org/page/accuracy).
+//   Accuracy of a move: the formula Lichess publishes (lichess.org/page/accuracy).
 
 const GRADES = {
   brilliant:  { name: 'Brilliant',  says: 'is brilliant',     color: '#19b3a6', mark: '!!' },
@@ -27,12 +27,15 @@ const PIECE_NAMES = { P: 'pawn', N: 'knight', B: 'bishop', R: 'rook', Q: 'queen'
 
 const otherSide = c => (c === 'w' ? 'b' : 'w');
 
+// How fast a lead turns into winning chances. Lichess uses 0.0037; Chess.com's reviews swing more.
+const CHANCE_PER_CP = 0.0045;
+
 // 0 to 1: how likely `side` is to win
 function winChance(score, side = 'w') {
   let w = 0.5;
   if (score.won) w = score.won === 'w' ? 1 : 0;
   else if (score.mate) w = score.mate > 0 ? 1 : 0;
-  else if (!score.draw) w = 1 / (1 + Math.exp(-0.00368208 * score.cp));
+  else if (!score.draw) w = 1 / (1 + Math.exp(-CHANCE_PER_CP * score.cp));
   return side === 'w' ? w : 1 - w;
 }
 // Moves until `side` mates, or 0
@@ -62,11 +65,12 @@ function exchangeGain(b, cap) {
   return worth(cap.takes) - (back ? Math.max(0, exchangeGain(next, back)) : 0);
 }
 
-// The best a side can win right now with one capture (elsewhere than on `except`)
-function bestCapture(b, side, except) {
+// The best a side can win right now with one capture (not on `except`, not by the piece on `by`)
+function bestCapture(b, side, except, by) {
   let best = null;
   for (const cap of capturesOn(b, side)) {
     if (except && cap.to.r === except.r && cap.to.c === except.c) continue;
+    if (by && cap.from.r === by.r && cap.from.c === by.c) continue;
     const gain = exchangeGain(b, cap);
     if (!best || gain > best.gain) best = { ...cap, gain };
   }
@@ -81,12 +85,17 @@ function sacrificedPiece(before, after, mv, side) {
   for (const cap of capturesOn(after, foe)) {
     if ('PK'.includes(cap.takes)) continue;
     let gain = exchangeGain(after, cap);
-    if (gain - got < 2) continue;
-    // Taking it back somewhere else at once makes it a trade, not a gift
-    const next = applyMv(after, cap.from, cap.to, cap.m, promoAt(cap.by, cap.to.r));
-    const regain = bestCapture(next, side, cap.to);
-    if (regain) gain = Math.min(gain, PIECE_VALUES[cap.takes] - regain.gain);
-    if (gain - got < 2) continue;
+    // A piece that throws itself in with a capture: a knight for two pawns is a sacrifice too
+    const thrownIn = mv.took && cap.to.r === mv.to.r && cap.to.c === mv.to.c && PIECE_VALUES[cap.takes] - got >= 2;
+    const least = thrownIn ? 1 : 2;
+    if (gain - got < least) continue;
+    // Winning it back somewhere else at once makes it a trade, not a gift. But where the piece
+    // threw itself in, what their taking opens up is the point of it (Nxg6, and hxg6 loses the
+    // rook on h8), and only what hung anyway counts.
+    const regain = thrownIn ? bestCapture(after, side, null, cap.to)
+      : bestCapture(applyMv(after, cap.from, cap.to, cap.m, promoAt(cap.by, cap.to.r)), side, cap.to);
+    if (regain?.gain >= 2) gain = Math.min(gain, PIECE_VALUES[cap.takes] - regain.gain);
+    if (gain - got < least) continue;
     // It was lost anyway: attacked before the move, and nowhere to go
     const moved = cap.to.r === mv.to.r && cap.to.c === mv.to.c;
     if (wasLostAnyway(before, moved ? mv.from : cap.to, side)) continue;
@@ -159,29 +168,32 @@ function gradeMoves(positions, moves) {
     if (mated && mated <= 3) g.grade = { inaccuracy: 'mistake', mistake: 'blunder' }[g.grade] || g.grade;
 
     // Close to a limit, or worth a second look: search these deeper
-    g.unsure = loss > 0.03 || (isTop && had - otherChance > 0.1) || (reply && Math.abs(winChance(reply, side) - has) > 0.08);
+    g.unsure = loss > 0.03 || (isTop && had - otherChance > 0.05) || (reply && Math.abs(winChance(reply, side) - has) > 0.08);
 
-    // Miss: the opponent slipped and got away with it
-    if ((g.grade === 'mistake' || g.grade === 'blunder') && prev && has >= 0.4) {
-      const hadBefore = 1 - winChance(topOf(positions[i - 1]) || after, otherSide(side));
-      if (prev.loss >= 0.1 && has >= hadBefore - 0.08) g.grade = 'miss';
+    // Miss: the opponent's error made this a winning position, and it isn't one any more.
+    // Throwing the game away on top is still a blunder.
+    if ((g.grade === 'mistake' || g.grade === 'blunder') && prev?.loss >= 0.1 && had >= 0.65) {
+      const hadBefore = had - prev.loss;
+      if (hadBefore < 0.6 && has >= 0.1) g.grade = 'miss';
     }
     if (BAD_GRADES.includes(g.grade) && has >= 0.5 && mateFor(top.score, side) && mateFor(top.score, side) <= 5 && !mateFor(after, side)) g.grade = 'miss';
 
-    if (mates || p.check || mv.promo || !['best', 'excellent'].includes(g.grade) || p.legal === 1) return;
+    if (mates || mv.promo || !['best', 'excellent'].includes(g.grade) || p.legal === 1) return;
 
     // Brilliant: a sound piece sacrifice, by someone who wasn't winning easily without it
     const easy = otherChance >= 0.93 || (mateFor(top.score, side) && other && mateFor(other.score, side));
-    if (has >= 0.45 && !easy) {
+    if (has >= 0.45 && !easy && !p.check) {
       const gift = sacrificedPiece(p.board, next.board, mv, side);
       if (gift) { g.grade = 'brilliant'; g.gift = gift; g.unsure = true; return; }
     }
-    // Great: the only good move, unless it is plain to see (taking back, taking what hangs)
-    if (isTop && other && had - otherChance >= 0.15 && has >= 0.4 && otherChance < 0.93) {
+    // Great: by far the best move, or the one that punishes an error, unless it is plain to
+    // see (taking back, taking a piece that hangs)
+    const punishes = prev?.loss >= 0.1;
+    if (isTop && (punishes || !p.check) && other && had - otherChance >= (punishes ? 0.08 : 0.3) && otherChance < 0.93) {
       const last = moves[i - 1];
       const takesBack = mv.took && last?.took && last.to.r === mv.to.r && last.to.c === mv.to.c;
       const cap = mv.took && capturesOn(p.board, side, mv.to).find(x => x.from.r === mv.from.r && x.from.c === mv.from.c);
-      const free = cap && exchangeGain(p.board, cap) >= 1;
+      const free = cap && exchangeGain(p.board, cap) >= 2;
       if (!takesBack && !free) g.grade = 'great';
     }
   });
@@ -192,22 +204,14 @@ function gradeMoves(positions, moves) {
 // --- Accuracy, 0 to 100 -------------------------------------------------------------
 const moveAccuracy = loss => (loss <= 0 ? 100 : Math.max(0, Math.min(100, 103.1668 * Math.exp(-4.354 * loss) - 3.1669 + 1)));
 
-// chances: White's winning chance at each position. Moves in a wild part of the game weigh more.
-function gameAccuracy(chances, grades, firstTurn = 'w') {
-  const n = grades.length, size = Math.max(2, Math.min(8, Math.floor(n / 10)));
-  const spread = from => {
-    const w = chances.slice(from, from + size).map(x => x * 100), avg = w.reduce((a, b) => a + b, 0) / w.length;
-    return Math.max(0.5, Math.min(12, Math.sqrt(w.reduce((a, b) => a + (b - avg) ** 2, 0) / w.length)));
-  };
+// Halfway between the geometric and the harmonic mean of the moves: a few terrible moves
+// cost much more than many small slips, as in Chess.com's reviews (their formula isn't public)
+function gameAccuracy(grades, firstTurn = 'w') {
   const result = {};
   for (const side of ['w', 'b']) {
-    let sum = 0, weights = 0, inverse = 0, count = 0;
-    grades.forEach((g, i) => {
-      if (!g || (i % 2 === 0 ? firstTurn : otherSide(firstTurn)) !== side) return;
-      const acc = moveAccuracy(g.loss), weight = spread(Math.max(0, Math.min(n + 1 - size, i - size + 2)));
-      sum += acc * weight; weights += weight; inverse += 1 / Math.max(acc, 1); count++;
-    });
-    result[side] = count ? (sum / weights + count / inverse) / 2 : null;
+    const acc = grades.filter((g, i) => g && (i % 2 === 0 ? firstTurn : otherSide(firstTurn)) === side).map(g => Math.max(1, moveAccuracy(g.loss)));
+    const mean = f => acc.reduce((sum, a) => sum + f(a), 0) / acc.length;
+    result[side] = acc.length ? Math.min(100, (Math.exp(mean(Math.log)) + 1 / mean(a => 1 / a)) / 2) : null;
   }
   return result;
 }
