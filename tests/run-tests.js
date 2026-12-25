@@ -248,7 +248,7 @@ console.log('Opening names');
     backUpScores(ps, [{ uci: 'f6d7' }]); return ps[0].lines.map(l => l.uci); })()`), ['e6d7', 'f6d7']);
   // Forced moves don't count, a bad move takes points away
   check('review: accuracy of a perfect and a poor side', run(ctx, `(() => { const g = [0, 0.3, 0, 0.05, 0, 0].map((cost, i) => ({ cost, grade: i === 5 ? 'forced' : 'best' })); const a = gameAccuracy(g); return [a.w, a.b]; })()`), [100, 0]);
-  check('review: accuracy is the average of the moves', run(ctx, `(() => { const g = [0, 0, 0.05, 0].map(cost => ({ cost, grade: 'good' })); return gameAccuracy(g); })()`), { w: 72.75, b: 100 });
+  check('review: accuracy is the average of the moves', run(ctx, `(() => { const g = [0, 0, 0.05, 0].map(cost => ({ cost, grade: 'good' })); return gameAccuracy(g); })()`), { w: 74.5, b: 100 });
 }
 
 console.log(`\n${passes} passed, ${failures} failed`);

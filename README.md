@@ -7,7 +7,7 @@
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 [![PWA Ready](https://img.shields.io/badge/PWA-installable-5c84a8)](#-progressive-web-app)
 [![Made with JavaScript](https://img.shields.io/badge/JavaScript-Vanilla%20ES6-f0db4f)](#-tech-stack)
-[![Engine: Stockfish 18 Lite](https://img.shields.io/badge/Engine-Stockfish%2018%20Lite-4d90f0)](#-analysis--engine)
+[![Engine: Stockfish 19 Lite](https://img.shields.io/badge/Engine-Stockfish%2019%20Lite-4d90f0)](#-analysis--engine)
 
 [Play Live](https://chex.usamagulzar.com/) · [Report a Bug](https://github.com/usamagulzar/chex/issues) · [Request a Feature](https://github.com/usamagulzar/chex/issues)
 
@@ -63,7 +63,7 @@ There is no build step, no bundler, and no framework. The entire client ships as
 | **Online Multiplayer** | Real‑time challenge → accept → play flow. A server on Cloudflare checks every move and keeps the clocks, with resign/draw offers, disconnect handling, and reconnect grace periods |
 | **Invite Links** | Send a friend a link, or let them scan its QR code, and the game starts when they open it; no username needed |
 | **Premoves & Openings** | Queue your reply during the opponent's turn, and see the name of the opening as you play |
-| **Analysis** | Embedded Stockfish 18 (Lite) WebAssembly engine: evaluation bar and best-move arrow |
+| **Analysis** | Embedded Stockfish 19 (Lite) WebAssembly engine: evaluation bar and best-move arrow |
 | **Game review** | Every move graded from Brilliant to Blunder, accuracy, a graph, key moves and Retry, all in the browser (`js/review.js` runs the engine, `js/grade.js` holds the rules) |
 | **Game History** | Full move list, PGN generation with variant tagging, and a review mode to step back through any completed or in‑progress game |
 | **Clocks & Timers** | Configurable time controls with per‑player clocks |
@@ -184,7 +184,7 @@ Most variants are designed to compose. For example, **Draft Mode + Dice Chess** 
 
 ## 🧠 Analysis & Engine
 
-Chex embeds **Stockfish 18 (Lite, single‑threaded WebAssembly build)** directly in the client for:
+Chex embeds **Stockfish 19 (Lite, single‑threaded WebAssembly build)** directly in the client for:
 
 - Live position evaluation, rendered as a vertical eval bar alongside the board.
 - Best‑move suggestions during review.
@@ -213,7 +213,7 @@ Chex is a fully spec‑compliant PWA:
 |---|---|
 | UI | Vanilla HTML5, CSS3 (custom properties/theming), JavaScript (ES6+) |
 | Chess Engine (rules) | Custom hand‑written legal‑move engine (`js/engine.js`) |
-| Chess Engine (analysis) | Stockfish 18 Lite, compiled to single‑threaded WebAssembly |
+| Chess Engine (analysis) | Stockfish 19 Lite, compiled to single‑threaded WebAssembly |
 | Online play | Cloudflare Workers, Durable Objects, D1 (`server/`) |
 | Offline Support | Service Worker + Web App Manifest (PWA) |
 | Local Dev Server | Python (`server.py`, `http.server`) |
@@ -237,8 +237,8 @@ chex/
 │   ├── engine.js               # Core legal-move chess engine + Chess960 setup
 │   ├── history.js              # Move history & PGN generation
 │   ├── multiplayer.js          # Connection to the server
-│   ├── stockfish-18-lite-single.js   # Stockfish engine (WASM loader)
-│   ├── stockfish-18-lite-single.wasm # Stockfish engine binary
+│   ├── stockfish-19-lite-single.js   # Stockfish engine (WASM loader)
+│   ├── stockfish-19-lite-single.wasm # Stockfish engine binary
 │   ├── svg.js                  # SVG piece/board rendering
 │   ├── timer.js                # Game clocks / time controls
 │   ├── ui.js                    # DOM/UI glue and interaction handling

@@ -11,7 +11,7 @@ window.analysis = {
   init() {
     if (this.worker) return;
     try {
-      this.worker = new Worker('js/stockfish-18-lite-single.js');
+      this.worker = new Worker('js/stockfish-19-lite-single.js');
       this.worker.onmessage = this.onMessage.bind(this);
       // If the engine crashes, drop it: the next position starts a fresh one
       this.worker.onerror = (e) => {
@@ -304,7 +304,7 @@ window.brainEngine = {
   init() {
     if (this.worker) return;
     try {
-      this.worker = new Worker('js/stockfish-18-lite-single.js');
+      this.worker = new Worker('js/stockfish-19-lite-single.js');
       this.worker.onmessage = (event) => {
         const line = event.data;
         if (line === 'uciok') {

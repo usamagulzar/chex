@@ -224,8 +224,8 @@ function gradeMoves(positions, moves, ratings = {}) {
 // Chess.com doesn't publish its formula. This one is measured on games with their accuracy:
 // every move earns points by the winning chance it costs, a bad one takes points away, and
 // the accuracy is the plain average. (Chances here are flatter than the ones for the grades.)
-const ACCURACY_PER_CP = 0.0027;
-const MOVE_POINTS = [[0, 100], [0.02, 83.5], [0.05, 45.5], [0.1, -4], [0.2, -79], [1, -82]];
+const ACCURACY_PER_CP = 0.0024;
+const MOVE_POINTS = [[0, 100], [0.02, 78], [0.05, 49], [0.1, 10], [0.2, -70], [1, -94]];
 
 function moveCost(best, played, side) {
   const c = s => (s.cp !== undefined && !s.won ? 1 / (1 + Math.exp(-ACCURACY_PER_CP * s.cp)) : winChance(s));

@@ -188,7 +188,7 @@ class BotEngine {
   constructor() { this.worker = null; this.job = null; this.queue = null; this.evalCp = null; }
 
   start() {
-    this.worker = new Worker('js/stockfish-18-lite-single.js');
+    this.worker = new Worker('js/stockfish-19-lite-single.js');
     this.worker.onmessage = e => { if (typeof e.data === 'string') this.onLine(e.data); };
     this.worker.onerror = e => {
       e.preventDefault();

@@ -16,7 +16,7 @@ class EnginePool {
     e.worker?.terminate();
     e.ready = false; e.job = null;
     if (this.closed) return;
-    e.worker = new Worker('js/stockfish-18-lite-single.js');
+    e.worker = new Worker('js/stockfish-19-lite-single.js');
     e.worker.onmessage = ev => this.heard(e, String(ev.data));
     // A position it can't handle: give that one up, not the review
     e.worker.onerror = ev => { ev.preventDefault?.(); this.giveUp(e); };
@@ -168,14 +168,14 @@ window.review = {
     return { sans: moveHistory.map(h => h.san), positions, moves, dice, c960, odd, uciOf, key: this.keyFor(positions[0].fen, moves) };
   },
 
-  // --- Reviews are kept, so the second time is instant ---
+  // --- Reviews are kept, so the second time is instant. The 19: scores by Stockfish 19 ---
   keyFor: (fen, moves) => positionKey(`${fen.replace(/ /g, '_')}:${moves.map(m => m.uci).join('')} x`),
-  saved() { try { return JSON.parse(localStorage.getItem('chex_reviews')) || []; } catch (e) { return []; } },
+  saved() { try { return JSON.parse(localStorage.getItem('chex_reviews19')) || []; } catch (e) { return []; } },
   load(key) { return this.saved().find(r => r.k === key)?.p; },
   save() {
     const p = this.game.positions.map(x => ({ l: x.lines, s: x.playedScore }));
     const all = [{ k: this.game.key, p }, ...this.saved().filter(r => r.k !== this.game.key)].slice(0, 20);
-    try { localStorage.setItem('chex_reviews', JSON.stringify(all)); } catch (e) { /* full: it is only a shortcut */ }
+    try { localStorage.setItem('chex_reviews19', JSON.stringify(all)); } catch (e) { /* full: it is only a shortcut */ }
   },
 
   // --- Running it ---
