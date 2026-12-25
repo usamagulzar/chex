@@ -13,6 +13,16 @@ window.analysis = {
     try {
       this.worker = new Worker('js/stockfish-18-lite-single.js');
       this.worker.onmessage = this.onMessage.bind(this);
+      // If the engine crashes, drop it: the next position starts a fresh one
+      this.worker.onerror = (e) => {
+        e.preventDefault();
+        console.warn('Analysis engine stopped, it will restart:', e.message);
+        this.worker.terminate();
+        this.worker = null;
+        this.active = false;
+        this.currentFen = null;
+        this.pendingFen = null;
+      };
       this.worker.postMessage('uci');
     } catch(e) {
       console.error('Failed to load Stockfish worker:', e);
@@ -49,9 +59,11 @@ window.analysis = {
     if (this.active && this.worker) {
       this.worker.postMessage('stop');
     }
-    this.active = false;
+    // `active` stays true until the engine confirms with 'bestmove'; a new
+    // position sent before that would hit an engine that is still searching.
     this.currentFen = null;
     this.pendingFen = null;
+    this.bestMove = null;
     this.clearArrow();
     const evalBar = document.getElementById('evalBar');
     if (evalBar) evalBar.style.display = 'none';
@@ -60,6 +72,8 @@ window.analysis = {
   onMessage(event) {
     const line = event.data;
     if (typeof line !== 'string') return;
+    // Stopped: ignore what is left of the old search, except its closing 'bestmove'
+    if (this.currentFen === null && !line.startsWith('bestmove ')) return;
 
     if (line.startsWith('info depth')) {
       // Ignore old search info if a new FEN is pending
@@ -85,8 +99,14 @@ window.analysis = {
         if (mateMatch) {
           const mateMoves = parseInt(mateMatch[1], 10);
           const absoluteMate = isWhiteTurn ? mateMoves : -mateMoves;
-          text = 'M' + Math.abs(absoluteMate);
-          fillPct = absoluteMate > 0 ? 100 : 0;
+          if (mateMoves === 0) {
+            // Already checkmate: the side to move has lost
+            text = '#';
+            fillPct = isWhiteTurn ? 0 : 100;
+          } else {
+            text = 'M' + Math.abs(absoluteMate);
+            fillPct = absoluteMate > 0 ? 100 : 0;
+          }
         } else if (cpMatch) {
           const cp = parseInt(cpMatch[1], 10);
           // UCI score is relative to side to move - convert to absolute (+ is White, - is Black)
@@ -137,7 +157,7 @@ if (evalBar && evalFill && evalText && window.app && window.app.isEvalVisibleCac
     } else if (line.startsWith('bestmove ')) {
       const match = line.match(/bestmove\s+([a-h][1-8][a-h][1-8])/);
 
-      const isOldSearch = (this.pendingFen !== null);
+      const isOldSearch = (this.pendingFen !== null || this.currentFen === null);
       if (!isOldSearch && match && match[1]) {
         this.updateBestMove(match[1]);
       }
@@ -321,38 +341,36 @@ window.brainEngine = {
     }
   },
 
-  requestSeq: 0,
+  next: null,        // the newest request, waiting for the engine to be free
+  searching: false,
 
   requestMove(fen, callback) {
     if (!this.worker) this.init();
     if (!this.worker) return;
-    const seq = ++this.requestSeq;
-
-    const runSearch = () => {
-      if (seq !== this.requestSeq) return;   // a newer request replaced this one
-      let stopping = this.searching;
-      if (stopping) this.worker.postMessage('stop');
-      this.searching = true;
-      this.worker.onmessage = (event) => {
-        const line = event.data;
-        if (typeof line !== 'string') return;
-        if (line.startsWith('bestmove ')) {
-          // The first bestmove after a 'stop' belongs to the old search
-          if (stopping) { stopping = false; return; }
-          this.searching = false;
-          if (seq !== this.requestSeq) return;
-          const match = line.match(/bestmove\s+([a-h][1-8][a-h][1-8])/);
-          if (match && match[1]) callback(match[1]);
-        }
-      };
-      this.worker.postMessage(`position fen ${fen}`);
-      this.worker.postMessage('go movetime 800');
-    };
-
-    if (this.ready) {
-      runSearch();
+    this.next = { fen, callback };
+    if (!this.ready) {
+      this.readyQueue = [() => this.runNext()];   // wait for readyok, then run
+    } else if (this.searching) {
+      this.worker.postMessage('stop');            // its 'bestmove' starts the new search
     } else {
-      this.readyQueue.push(runSearch);   // wait for readyok, then run
+      this.runNext();
     }
+  },
+
+  runNext() {
+    if (!this.next) return;
+    const { fen, callback } = this.next;
+    this.next = null;
+    this.searching = true;
+    this.worker.onmessage = (event) => {
+      const line = event.data;
+      if (typeof line !== 'string' || !line.startsWith('bestmove ')) return;
+      this.searching = false;
+      if (this.next) { this.runNext(); return; }  // a newer request replaced this one
+      const match = line.match(/bestmove\s+([a-h][1-8][a-h][1-8])/);
+      if (match) callback(match[1]);
+    };
+    this.worker.postMessage(`position fen ${fen}`);
+    this.worker.postMessage('go movetime 800');
   }
 };
