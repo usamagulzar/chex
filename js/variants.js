@@ -28,7 +28,17 @@ window.variants = {
   // Chess960 (Fischer Random)
   chess960Enabled: false,
 
+  // Hidden Queen: one pawn a side is secretly a queen too
+  hiddenQueenEnabled: false,
+  hiddenPicks: { w: null, b: null },   // where those pawns stood at the start
+  hidingQueens: false,                 // still choosing
+
+  // Grasshopper chess
+  grasshopperEnabled: false,
+
   init() {
+    this.hiddenPicks = { w: null, b: null };
+    this.hidingQueens = this.hiddenQueenEnabled;
     this.allowedDiceTypes = [];
     this.brainSuggestedPiece = null;
     this.draftLocked = { w: false, b: false };
@@ -58,6 +68,10 @@ window.variants = {
   // but the drafting phase is dead. RIP drafting phase.
   get isDraftActive() {
     return (window.app && window.app.gameState === 'playing' && !over) && this.draftEnabled && (!this.draftLocked.w || !this.draftLocked.b);
+  },
+
+  get isHidingQueen() {
+    return (window.app && window.app.gameState === 'playing' && !over) && this.hiddenQueenEnabled && this.hidingQueens;
   },
 
   get isIdentityTheftActive() {

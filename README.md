@@ -28,6 +28,8 @@
   - [Draft Mode (Salary Cap)](#4-draft-mode-salary-cap)
   - [Identity Theft](#5-identity-theft)
   - [Hand and Brain](#6-hand-and-brain)
+  - [Hidden Queen](#7-hidden-queen)
+  - [Grasshopper](#8-grasshopper)
   - [Combining Variants](#combining-variants)
 - [Analysis & Engine](#-analysis--engine)
 - [Multiplayer](#-multiplayer)
@@ -68,7 +70,7 @@ There is no build step, no bundler, and no framework. The entire client ships as
 | **Theming** | Multiple built‑in themes — Dark · Blue, Dark · Pink, Light · Blue, Light · Pink — switchable at runtime and persisted locally |
 | **Accounts** | Play as a guest at once, or sign in with Google to keep a username and your game history on every device |
 | **Installable** | Full Progressive Web App support: manifest, icons for every platform, maskable icons, and app shortcuts |
-| **Six Game Variants** | Chess960, Dice Chess, Fog of War, Draft Mode, Identity Theft, and Hand and Brain — independently toggleable and, in most combinations, stackable |
+| **Eight Game Variants** | Chess960, Dice Chess, Fog of War, Draft Mode, Identity Theft, Hand and Brain, Hidden Queen, and Grasshopper — independently toggleable and, in most combinations, stackable |
 
 ## 🎲 Game Variants
 
@@ -160,6 +162,20 @@ A cooperative‑against‑the‑clock variant traditionally played in pairs; Che
 - The player retains full freedom to choose *which* specific piece of the suggested type to move, and *where* to move it — only the type is constrained.
 - If it is the opponent's turn in an online game, the suggestion is computed locally by whichever client owns that turn and then synced, so both players always see an identical suggestion.
 - While a suggestion is pending, the UI displays a "Thinking…" state until it resolves.
+
+### 7. Hidden Queen
+
+- Before the first move, each player secretly chooses one of their pawns. That pawn is also a queen.
+- To the opponent it is an ordinary pawn until it makes a move only a queen can make. From then on it is a queen.
+- While it is hidden it gives no check and cannot take the king with its queen moves.
+- If it is captured while hidden, the opponent isn't told. Both secrets are shown when the game ends.
+- Online, the server never sends the opponent the hidden square. Goes together with Chess960 and Grasshopper only.
+
+### 8. Grasshopper
+
+- Each side starts with eight grasshoppers on its second rank and the pawns one rank further on.
+- A grasshopper moves along queen lines, but must jump over the first piece it meets, of either colour, and lands on the square right behind it, capturing an enemy there. With nothing to jump over it can't move.
+- Pawns have no double step, and may also promote to a grasshopper.
 
 ### Combining Variants
 

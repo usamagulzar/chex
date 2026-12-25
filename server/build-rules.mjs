@@ -13,7 +13,7 @@ const variants = read('js/variants.js').replace(/(?<![\w.'])board(?=[\[,)\s])/g,
 
 const vars = ['realBoard', 'turn', 'castling', 'enPassantSquare', 'halfMoveClock', 'fullMoveNumber', 'over',
   'lastMove', 'boardHistory', 'realMoveHistory'];
-const fns = ['INIT_FEN', 'PIECE_VALUES', 'initBoard', 'importFen', 'importPgn', 'deriveChess960Setup', 'generateChess960StartFen', 'cloneBoard',
+const fns = ['INIT_FEN', 'GRASSHOPPER_FEN', 'startFenFor', 'markHiddenQueens', 'PIECE_VALUES', 'initBoard', 'importFen', 'importPgn', 'deriveChess960Setup', 'generateChess960StartFen', 'cloneBoard',
   'cloneState', 'restoreState', 'boardToFen', 'positionHistory', 'isInsufficientMaterial', 'canStillMate',
   'inCheck', 'allLegalMoves', 'legalMovesForPiece', 'applyMv', 'moveToSAN', 'squareToAlg', 'updateCastlingAfterMove'];
 

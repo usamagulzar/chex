@@ -138,6 +138,19 @@ console.log('Online sync');
   check('moves without numbers and comments', pgnMoves('[Event "x"]\n\n1. e4 {Dice: P,N} e5 2. Nxf3=NB+ {Powers: N,B}').join(' '), 'e4 e5 Nxf3=NB+');
 }
 
+// --- Hidden Queen and Grasshopper in saved games ---
+console.log('Hidden Queen and Grasshopper');
+{
+  const ctx = sandbox();
+  run(ctx, `importPgn('[Variant "Hidden Queen"]\\n[HiddenQueens "d2 e7"]\\n1. d4 a6 2. Qd4d6 Qe7g5 *')`);
+  check('hidden queens are replayed', sans(ctx), ['d4', 'a6', 'Qd4d6', 'Qe7g5']);
+  check('and become queens', run(ctx, `realBoard[2][3].type + realBoard[3][6].type`), 'QQ');
+  run(ctx, `importPgn('[Variant "Grasshopper"]\\n[FEN "' + GRASSHOPPER_FEN + '"]\\n1. Gdd4 Gdd5 2. Gxd6 *')`);
+  check('grasshopper game is replayed', sans(ctx), ['Gdd4', 'Gdd5', 'Gxd6']);
+  run(ctx, `importPgn('[FEN "8/4P3/8/8/8/8/k7/4K3 w - - 0 1"]\\n1. e8=G *')`);
+  check('promotion to a grasshopper', run(ctx, 'realBoard[0][4].type'), 'G');
+}
+
 // --- Computer opponents ---
 console.log('Computer opponents');
 {

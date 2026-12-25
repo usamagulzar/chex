@@ -222,7 +222,7 @@ window.ui = {
     const startFromPosBtn = document.getElementById('startFromPosBtn');
     if (!startFromPosBtn) return;
     
-    const isDraftChecked = document.getElementById('draftModeToggleOffline')?.checked || false;
+    const isDraftChecked = ['draftModeToggleOffline', 'grasshopperToggleOffline'].some(id => document.getElementById(id)?.checked);
     
     const currentFen = boardToFen(board, turn, castling, enPassantSquare);
     const isDefaultPos = (currentFen === 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq -');
@@ -382,11 +382,8 @@ window.ui = {
       });
     }
 
-    const draftToggleOffline = document.getElementById('draftModeToggleOffline');
-    if (draftToggleOffline) {
-      draftToggleOffline.addEventListener('change', () => {
-        window.ui.syncStartFromPosBtn();
-      });
+    for (const id of ['draftModeToggleOffline', 'grasshopperToggleOffline']) {
+      document.getElementById(id)?.addEventListener('change', () => window.ui.syncStartFromPosBtn());
     }
 
     // Clock Select logic
@@ -546,6 +543,13 @@ window.ui = {
       'diceChessToggleOffline',
       'identityTheftToggleOffline'
     ]);
+
+    // Hidden Queen goes with Chess960 and Grasshopper only, Grasshopper with Hidden Queen only
+    for (const end of ['', 'Offline']) {
+      const others = ['diceChessToggle', 'fogOfWarToggle', 'draftModeToggle', 'identityTheftToggle', 'handAndBrainToggle'].map(id => id + end);
+      setupVariantExclusivity('hiddenQueenToggle' + end, others);
+      setupVariantExclusivity('grasshopperToggle' + end, [...others, 'chess960Toggle' + end]);
+    }
   }
 };
 

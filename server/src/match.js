@@ -20,9 +20,15 @@ export const LEFT_AFTER_MS = 90000;  // a player gone this long can be declared 
 export function cleanVariants(v = {}) {
   v = v && typeof v === 'object' ? v : {};
   const out = {};
-  for (const k of ['diceChessEnabled', 'fogOfWarEnabled', 'draftEnabled', 'identityTheftEnabled', 'handAndBrainEnabled', 'chess960Enabled']) out[k] = v[k] === true;
+  for (const k of ['diceChessEnabled', 'fogOfWarEnabled', 'draftEnabled', 'identityTheftEnabled', 'handAndBrainEnabled', 'chess960Enabled',
+    'hiddenQueenEnabled', 'grasshopperEnabled']) out[k] = v[k] === true;
   out.identityTheftMode = v.identityTheftMode === 'append' ? 'append' : 'steal';
   if (out.chess960Enabled) out.draftEnabled = false;
+  // These two change what a pawn or the army is, so the others make no sense on top
+  if (out.grasshopperEnabled) out.chess960Enabled = false;
+  if (out.hiddenQueenEnabled || out.grasshopperEnabled) {
+    for (const k of ['diceChessEnabled', 'fogOfWarEnabled', 'draftEnabled', 'identityTheftEnabled', 'handAndBrainEnabled']) out[k] = false;
+  }
   return out;
 }
 export function cleanClock(c = {}) {
@@ -46,8 +52,11 @@ export class Match {
       time: { w: clock.wTime * 1000, b: clock.bTime * 1000 }, since: null,
       gone: { w: now, b: now }
     });
-    if (!variants.draftEnabled) {
-      m.begin(variants.chess960Enabled ? m.rules.generateChess960StartFen() : m.rules.INIT_FEN, now);
+    if (variants.hiddenQueenEnabled) {
+      m.s.setup = m.rules.startFenFor(variants);   // shown while both choose their pawn
+      m.s.queens = { w: null, b: null };
+    } else if (!variants.draftEnabled) {
+      m.begin(m.rules.startFenFor(variants), now);
     }
     return m;
   }
@@ -83,6 +92,8 @@ export class Match {
     rules.importFen(s.startFen, true);
     // importFen only reads the first rank flags; 960 needs the real king and rook files
     rules.deriveChess960Setup();
+    this.queenOut = { w: false, b: false };
+    if (s.queens) rules.markHiddenQueens(s.queens);
     this.noteFog();
     for (const code of s.moves) {
       const { from, to, castle, promo, powers, dice } = decode(code);
@@ -111,8 +122,8 @@ export class Match {
       .find(m => same(m, from, to) && !!m.flags.castle === !!move.castle);
     if (!legal) return 'illegal';
 
-    const needsPromo = this.needsPromotion(from, to);
-    if (needsPromo && !['Q', 'R', 'B', 'N'].includes(move.promo)) return 'promotion missing';
+    const needsPromo = !legal.flags.hq && this.needsPromotion(from, to);
+    if (needsPromo && !['Q', 'R', 'B', 'N', ...(s.variants.grasshopperEnabled ? ['G'] : [])].includes(move.promo)) return 'promotion missing';
     const promo = needsPromo ? move.promo : null;
 
     // Identity Theft (append): a piece keeps at most two powers, chosen by the player
@@ -158,6 +169,7 @@ export class Match {
     v.brainSuggestedPiece = null;
 
     rules.realBoard = rules.applyMv(rules.realBoard, from, to, flags, promo);
+    if (flags.hq) this.queenOut[color] = true;
     rules.updateCastlingAfterMove(piece, from, to);
     rules.enPassantSquare = flags.dp ? { r: (from.r + to.r) / 2, c: from.c } : null;
     if (piece.type === 'P' || cap) rules.halfMoveClock = 0; else rules.halfMoveClock++;
@@ -269,6 +281,22 @@ export class Match {
     return null;
   }
 
+  // --- Hidden Queen ---
+  // square: the pawn of mine that is secretly a queen
+  hideQueen(color, square, now) {
+    const s = this.s;
+    if (s.result || this.started || !s.queens) return 'no';
+    if (s.queens[color]) return 'already hidden';
+    if (typeof square !== 'string' || !SQUARE.test(square)) return 'bad square';
+    this.rules.initBoard(s.setup);
+    const { r, c } = sq(square), p = this.rules.realBoard[r][c];
+    if (p?.color !== color || p.type !== 'P') return 'not your pawn';
+    s.queens[color] = square;
+    if (s.queens.w && s.queens.b) this.begin(s.setup, now);
+    this.touch();
+    return null;
+  }
+
   // --- Clock ---
   timeLeft(color, now) {
     const s = this.s;
@@ -349,7 +377,8 @@ export class Match {
   }
 
   // --- What a player is told ---
-  headers() {
+  // `viewer`: only what this player may know. Nobody = everything, for the finished game
+  headers(viewer) {
     const s = this.s, v = s.variants, cap = n => n.charAt(0).toUpperCase() + n.slice(1);
     const day = new Date(s.createdAt).toISOString().slice(0, 10).replace(/-/g, '.');
     const score = !s.result ? '*' : s.result.winner ? (s.result.winner === 'w' ? '1-0' : '0-1') : s.result.why === 'aborted' ? '*' : '1/2-1/2';
@@ -360,11 +389,16 @@ export class Match {
     if (v.handAndBrainEnabled) h += '[Variant "Hand and Brain"]\n';
     if (v.fogOfWarEnabled) h += '[Variant "Fog of War"]\n';
     if (v.chess960Enabled) h += '[Variant "Chess960"]\n';
+    if (v.grasshopperEnabled) h += '[Variant "Grasshopper"]\n';
+    if (v.hiddenQueenEnabled) {
+      const known = c => (!viewer || s.result || viewer === c || this.queenOut[c] ? s.queens[c] : null) || '-';
+      h += `[Variant "Hidden Queen"]\n[HiddenQueens "${known('w')} ${known('b')}"]\n`;
+    }
     return h + '\n';
   }
-  pgn() {
+  pgn(viewer) {
     if (!this.started) return '';
-    return this.headers() + this.san.map((m, i) => {
+    return this.headers(viewer) + this.san.map((m, i) => {
       let t = (i % 2 ? '' : `${i / 2 + 1}. `) + m.san;
       if (m.dice?.length) t += ` {Dice: ${m.dice.join(',')}}`;
       if (m.powers) t += ` {Powers: ${m.powers.join(',')}}`;
@@ -386,7 +420,12 @@ export class Match {
     }
     // In Fog of War a player gets only what they can see, until the game is over
     if (s.variants.fogOfWarEnabled && this.started && !s.result) out.fog = this.fogView(color);
-    else out.pgn = this.pgn();
+    else out.pgn = this.pgn(color);
+    if (s.queens && !this.started) {
+      out.setup = s.setup;
+      out.locked = { w: !!s.queens.w, b: !!s.queens.b };
+      out.myQueen = s.queens[color];
+    }
     return out;
   }
 

@@ -25,7 +25,7 @@ function randomMove(m) {
   const caps = all.filter(x => rules.realBoard[x.to.r][x.to.c]);
   const x = caps.length && Math.random() < 0.5 ? pick(caps) : pick(all);
   const mv = { from: sqn(x.from.r, x.from.c), to: sqn(x.to.r, x.to.c), castle: !!x.flags.castle };
-  if (m.needsPromotion(x.from, x.to)) mv.promo = pick(['Q', 'R', 'B', 'N']);
+  if (!x.flags.hq && m.needsPromotion(x.from, x.to)) mv.promo = pick(['Q', 'R', 'B', 'N']);
   const types = rules.applyMv(rules.realBoard, x.from, x.to, x.flags, mv.promo)[x.to.r][x.to.c].types;
   if (types.length > 2) mv.powers = types.slice(0, 2);
   return m.play(m.turn, mv, m.s.moves.length, T);
@@ -36,10 +36,12 @@ console.log('Random games in every variant: the browser must rebuild the same po
 const combos = [{}, { chess960Enabled: true }, { diceChessEnabled: true }, { identityTheftEnabled: true, identityTheftMode: 'steal' },
   { identityTheftEnabled: true, identityTheftMode: 'append' }, { handAndBrainEnabled: true }, { fogOfWarEnabled: true },
   { fogOfWarEnabled: true, diceChessEnabled: true }, { fogOfWarEnabled: true, handAndBrainEnabled: true },
-  { chess960Enabled: true, identityTheftEnabled: true, identityTheftMode: 'append', diceChessEnabled: true }];
+  { chess960Enabled: true, identityTheftEnabled: true, identityTheftMode: 'append', diceChessEnabled: true },
+  { grasshopperEnabled: true }, { hiddenQueenEnabled: true }, { hiddenQueenEnabled: true, chess960Enabled: true }, { hiddenQueenEnabled: true, grasshopperEnabled: true }];
 let plies = 0;
 for (const v of combos) for (let g = 0; g < 12; g++) {
   const m = game(v), name = JSON.stringify(v);
+  if (m.s.queens) for (const c of ['w', 'b']) m.hideQueen(c, pick([...'abcdefgh']) + (c === 'w' ? 2 : 7) , T) && m.hideQueen(c, pick([...'abcdefgh']) + (c === 'w' ? 3 : 6), T);
   let err = null;
   for (let i = 0; i < 140 && !m.s.result && !err; i++) err = randomMove(m);
   plies += m.s.moves.length;
@@ -127,6 +129,38 @@ console.log('Undo, draw, results');
   ok('promotion needed', say(p, 'w', 'b7a8') === 'promotion missing' && say(p, 'w', 'b7a8K') === 'promotion missing' && say(p, 'w', 'b7a8N') === null);
   const a = game(); a.resign('w'); ok('abort', a.s.result.why === 'aborted');
   const l = game(); line(l, 'e2e4 e7e5'); l.s.gone.b = T; ok('left', l.claimLeft('w', T + 90000) === null && l.s.result.winner === 'w');
+}
+console.log('Grasshopper');
+{
+  const m = game({ grasshopperEnabled: true, chess960Enabled: true, diceChessEnabled: true });
+  ok('goes alone', !m.s.variants.chess960Enabled && !m.s.variants.diceChessEnabled);
+  ok('no double step', say(m, 'w', 'e3e5') === 'illegal');
+  ok('hops to the square behind the first piece', say(m, 'w', 'd2d4') === null && say(m, 'b', 'd7d4') === 'illegal' && say(m, 'b', 'd7d5') === null, m.pgn());
+  ok('needs something to jump', say(m, 'w', 'd4d8') === 'illegal');
+  ok('captures where it lands', say(m, 'w', 'd4d6') === null && m.san.at(-1).san === 'Gxd6', m.san.at(-1).san);
+}
+console.log('Hidden Queen');
+{
+  const m = game({ hiddenQueenEnabled: true, fogOfWarEnabled: true }, { wTime: 60, bTime: 60 });
+  ok('no moves before both chose', !m.started && say(m, 'w', 'e2e4') === 'draft' && m.view('w', T).setup);
+  ok('only my own pawns', m.hideQueen('w', 'e7', T) === 'not your pawn' && m.hideQueen('w', 'e1', T) === 'not your pawn' && m.hideQueen('w', '<b>', T) === 'bad square');
+  ok('hidden', m.hideQueen('w', 'd2', T) === null && m.hideQueen('w', 'e2', T) === 'already hidden');
+  ok('the other side only learns that I chose', m.view('b', T).locked.w && !JSON.stringify(m.view('b', T)).includes('d2') && m.view('w', T).myQueen === 'd2');
+  ok('starts', m.hideQueen('b', 'e7', T + 9000) === null && m.started && m.s.since === T + 9000);
+  ok('each sees their own', m.view('w', T).pgn.includes('"d2 -"') && m.view('b', T).pgn.includes('"- e7"'));
+  ok('moves like a pawn, still secret', line(m, 'd2d4 a7a6').length === 0 && m.view('b', T).pgn.includes('"- e7"'));
+  ok('a queen move shows it', say(m, 'w', 'd4d6') === null && m.san.at(-1).san === 'Qd4d6' && m.view('b', T).pgn.includes('"d2 e7"') && m.view('w', T).pgn.includes('"d2 -"'), m.pgn());
+  ok('the clock and the moves survive a restart', new Match(JSON.parse(JSON.stringify(m.s))).view('b', T).pgn === m.view('b', T).pgn);
+  m.offer('w', 'undo', T); m.answer('b', true, T);
+  ok('taken back: secret again', m.view('b', T).pgn.includes('"- e7"'));
+  m.resign('b');
+  ok('both shown at the end', m.view('b', T).pgn.includes('"d2 e7"') && m.pgn().includes('"d2 e7"'));
+}
+{
+  const m = game({ hiddenQueenEnabled: true }); m.hideQueen('w', 'e2', T); m.hideQueen('b', 'a7', T);
+  line(m, 'e2e4 d7d6 e4e5 f7f6 e5f6 e8f7');   // f6 pawn would check along the file as a queen
+  ok('a hidden queen gives no check and takes no king', !m.check && say(m, 'w', 'f6f7') === 'illegal' && m.s.moves.length === 6, m.pgn());
+  ok('it may reach the last rank as a queen', say(m, 'w', 'f6h8') === 'illegal' && say(m, 'w', 'f6d8') === 'illegal');
 }
 ok('odd settings are cleaned', cleanClock({ wTime: 'x', bTime: 60 }).wTime === 60 && cleanVariants({ fogOfWarEnabled: 'yes', evil: 1 }).fogOfWarEnabled === false && cleanVariants(null) !== null);
 {

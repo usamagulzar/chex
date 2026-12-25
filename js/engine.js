@@ -1,7 +1,14 @@
 // --- CHESSOLOGY CORE ENGINE --------------------------------------------------
 const FILES = 'abcdefgh';
-const PIECE_VALUES = { K: 0, Q: 9, R: 5, B: 3, N: 3, P: 1 };
+const PIECE_VALUES = { K: 0, Q: 9, R: 5, B: 3, N: 3, G: 2, P: 1 };
 const INIT_FEN = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
+// Grasshopper chess: a row of grasshoppers behind the pawns, which lose their double step
+const GRASSHOPPER_FEN = 'rnbqkbnr/gggggggg/pppppppp/8/8/PPPPPPPP/GGGGGGGG/RNBQKBNR w KQkq - 0 1';
+
+// The position a game with these variants starts from
+function startFenFor(v) {
+  return v.chess960Enabled ? generateChess960StartFen() : v.grasshopperEnabled ? GRASSHOPPER_FEN : INIT_FEN;
+}
 
 // --- CHESS960 (FISCHER RANDOM) SETUP -----------------------------------------
 // Generates a random back rank that satisfies FIDE's Chess960 rules:
@@ -226,7 +233,7 @@ function isInsufficientMaterial(b) {
       const p = b[r][c];
       if (!p) continue;
       const activeTypes = p.types || [p.type];
-      if (activeTypes.includes('P') || activeTypes.includes('R') || activeTypes.includes('Q')) return false;
+      if (activeTypes.some(t => 'PRQG'.includes(t))) return false;
       if (activeTypes.includes('K')) {
         if (p.color === 'w') wk++; else bk++;
       }
@@ -262,7 +269,7 @@ function canStillMate(color, b) {
         if (t.some(x => x !== 'K')) oppHasOnlyKing = false;
         continue;
       }
-      if (t.includes('P') || t.includes('R') || t.includes('Q')) return true;
+      if (t.some(x => 'PRQG'.includes(x))) return true;
       if (t.includes('N')) { knights++; minors++; }
       else if (t.includes('B')) { bishopSquares.add((r + c) % 2); minors++; }
     }
@@ -306,6 +313,14 @@ function movesForPieceType(type, r, c, b, enPassantSquare, castlingRights, color
         add(toRow, toCol);
         if (isEnemy(b[toRow][toCol], color)) break;
       }
+    }
+  } else if (type === 'G') {
+    // Along queen lines to the first piece, and down on the square right behind it
+    for (const [rowDelta, colDelta] of [[-1, -1], [-1, 0], [-1, 1], [0, -1], [0, 1], [1, -1], [1, 0], [1, 1]]) {
+      let toRow = r + rowDelta, toCol = c + colDelta;
+      while (inBounds(toRow, toCol) && !b[toRow][toCol]) { toRow += rowDelta; toCol += colDelta; }
+      toRow += rowDelta; toCol += colDelta;
+      if (inBounds(toRow, toCol) && !isFriend(b[toRow][toCol], color)) add(toRow, toCol);
     }
   } else if (type === 'K') {
     for (const [rowDelta, colDelta] of [[-1, -1], [-1, 0], [-1, 1], [0, -1], [0, 1], [1, -1], [1, 0], [1, 1]]) {
@@ -362,6 +377,13 @@ function pseudoMoves(r, c, b, enPassantSquare, castlingRights) {
   let ms = [];
   for (const t of activeTypes) {
     ms = ms.concat(movesForPieceType(t, r, c, b, enPassantSquare, castlingRights, color));
+  }
+  // Hidden Queen: this pawn can also move like a queen, which gives it away (hq).
+  // It can't take the king that way: nobody was told they were in check.
+  if (p.hq) {
+    for (const m of movesForPieceType('Q', r, c, b, null, castlingRights, color)) {
+      if (b[m.r][m.c]?.type !== 'K' && !ms.some(x => x.r === m.r && x.c === m.c)) ms.push({ ...m, hq: true });
+    }
   }
   const unique = [];
   const seen = new Set();
@@ -496,6 +518,11 @@ function applyMv(boardState, from, to, flags, promo) {
     const dir = p.color === 'w' ? 1 : -1;
     newBoard[to.r + dir][to.c] = null;
   }
+  if (flags.hq) {
+    p.type = 'Q';
+    p.types = ['Q'];
+  }
+  if (flags.hq || promo) delete p.hq;
   if (promo) {
     p.type = promo;
     if (!p.types) {
@@ -510,6 +537,15 @@ function applyMv(boardState, from, to, flags, promo) {
   return newBoard;
 }
 
+// Hidden Queen: `picks` = { w: 'e2', b: 'd7' }, null where it isn't known
+function markHiddenQueens(picks) {
+  for (const color of ['w', 'b']) {
+    if (!picks[color]) continue;
+    const p = realBoard[8 - Number(picks[color][1])]?.[FILES.indexOf(picks[color][0])];
+    if (p && p.color === color && p.type === 'P') p.hq = true;
+  }
+}
+
 function squareToAlg(r, c) { return FILES[c] + (8 - r); }
 
 function moveToSAN(from, to, piece, cap, flags, bb, isMate, isChk, promo, enPassantSnapshot, castlingRightsSnapshot) {
@@ -520,6 +556,8 @@ function moveToSAN(from, to, piece, cap, flags, bb, isMate, isChk, promo, enPass
   if (flags.castle === 'Q') return isMate ? 'O-O-O#' : isChk ? 'O-O-O+' : 'O-O-O';
   let s = '';
   const pType = piece.type;
+  // A hidden queen shows itself: always written with the square it came from
+  if (flags.hq) return 'Q' + squareToAlg(from.r, from.c) + (cap ? 'x' : '') + squareToAlg(to.r, to.c) + (isMate ? '#' : isChk ? '+' : '');
   if (pType === 'P') {
     if (cap || flags.enp) s = FILES[from.c] + 'x';
     s += squareToAlg(to.r, to.c);
@@ -591,7 +629,7 @@ function isValidFen(fenStr, strict = false) {
         sum += parseInt(ch);
       } else {
         const up = ch.toUpperCase();
-        if (/[RNBPQK]/.test(up)) {
+        if (/[RNBPQKG]/.test(up)) {
           sum += 1;
           if (ch === 'K') wKingCount++;
           else if (ch === 'k') bKingCount++;
@@ -724,7 +762,10 @@ function importPgn(pgnStr) {
     draftEnabled: window.variants.draftEnabled,
     identityTheftEnabled: window.variants.identityTheftEnabled,
     identityTheftMode: window.variants.identityTheftMode,
-    handAndBrainEnabled: window.variants.handAndBrainEnabled
+    handAndBrainEnabled: window.variants.handAndBrainEnabled,
+    hiddenQueenEnabled: window.variants.hiddenQueenEnabled,
+    hiddenPicks: window.variants.hiddenPicks,
+    grasshopperEnabled: window.variants.grasshopperEnabled
   } : null;
   const preservedDice = (window.variants && window.variants.allowedDiceTypes) ? [...window.variants.allowedDiceTypes] : [];
   try {
@@ -757,12 +798,20 @@ function importPgn(pgnStr) {
     const chess960Match = pgnStr.match(/\[(?:ChessologyVariant|Variant)\s+"Chess960"]/i);
     window.variants.chess960Enabled = !!chess960Match;
 
+    window.variants.grasshopperEnabled = /\[Variant\s+"Grasshopper"]/i.test(pgnStr);
+    window.variants.hiddenQueenEnabled = /\[Variant\s+"Hidden\s+Queen"]/i.test(pgnStr);
+    const picksMatch = pgnStr.match(/\[HiddenQueens\s+"(-|[a-h][1-8]) (-|[a-h][1-8])"]/);
+    const pickOf = s => (s && s !== '-' ? s : null);
+    window.variants.hiddenPicks = { w: pickOf(picksMatch?.[1]), b: pickOf(picksMatch?.[2]) };
+    window.variants.hidingQueens = false;
+
     const fenMatch = pgnStr.match(/\[FEN\s+"(.*?)"]/i);
     const startingFen = fenMatch ? fenMatch[1].trim() : INIT_FEN;
 
     if (!importFen(startingFen, true)) {
       throw new Error("Invalid FEN layout in PGN headers");
     }
+    if (window.variants.hiddenQueenEnabled) markHiddenQueens(window.variants.hiddenPicks);
 
     // Strip header tags only (lines starting with "["), so a "]" inside a comment is safe
     const body = pgnStr.replace(/^\s*\[[^\]]*\]\s*$/gm, "").trim();
@@ -826,7 +875,7 @@ function importPgn(pgnStr) {
 
       const nm = normSan(move_);
       const isCastleTok = /^O-O(-O)?$/.test(nm);
-      const destMatch = nm.match(/([a-h][1-8])([QRBN])?$/);
+      const destMatch = nm.match(/([a-h][1-8])([QRBNG])?$/);
       const destSq = destMatch ? destMatch[1] : null;
       const promoLetter = destMatch && destMatch[2] ? destMatch[2] : null;
 
@@ -843,7 +892,7 @@ function importPgn(pgnStr) {
         if (isCastleTok ? !rawFlags.castle : (destSq !== squareToAlg(mv.to.r, mv.to.c))) continue;
 
         // The move generator has no promotion moves; take the piece from the token
-        const isPromoSquare = piece.type === 'P' && (mv.to.r === 0 || mv.to.r === 7);
+        const isPromoSquare = piece.type === 'P' && !rawFlags.hq && (mv.to.r === 0 || mv.to.r === 7);
         const promo = isPromoSquare ? (promoLetter || null) : null;
 
         const bb = cloneBoard(realBoard);
@@ -877,7 +926,7 @@ function importPgn(pgnStr) {
       // Tier 2: fallback - match by piece letter + destination square only
       // Handles wrong disambiguation, absent/wrong capture markers, etc.
       if (!matched && destSq) {
-        const pieceLetter = /^[NBRQK]/.test(nm) ? nm[0] : 'P';
+        const pieceLetter = /^[NBRQKG]/.test(nm) ? nm[0] : 'P';
         // "Rhb1" / "N1f3": the letters between piece and square say which one moved
         const hint = pieceLetter === 'P' ? '' : nm.slice(1, nm.lastIndexOf(destSq));
         let fuzzy = candidates.filter(c => c.piece.type === pieceLetter);
@@ -918,7 +967,8 @@ function importPgn(pgnStr) {
         if (prev === 'b') fullMoveNumber++;
 
         const histEntry = {
-          san: matched.san,
+          // With a hidden queen only the server can tell check from mate
+          san: window.variants.hiddenQueenEnabled ? parsedMv.san : matched.san,
           turn: prev,
           cap,
           dice: window.variants.diceChessEnabled ? [...window.variants.allowedDiceTypes] : null
@@ -988,6 +1038,12 @@ function importPgn(pgnStr) {
 
       const chess960Toggle = document.getElementById('chess960ToggleOffline');
       if (chess960Toggle) chess960Toggle.checked = window.variants.chess960Enabled;
+
+      const queenToggle = document.getElementById('hiddenQueenToggleOffline');
+      if (queenToggle) queenToggle.checked = window.variants.hiddenQueenEnabled;
+
+      const grasshopperToggle = document.getElementById('grasshopperToggleOffline');
+      if (grasshopperToggle) grasshopperToggle.checked = window.variants.grasshopperEnabled;
     }
 
     if (window.multi && window.multi.active && window.app && window.app.gameState === 'playing' && window.variants) {

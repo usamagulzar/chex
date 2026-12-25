@@ -46,7 +46,7 @@ window.app = {
     const showEval = document.getElementById('showEvalBarToggle')?.checked !== false;
     const isIdentityTheft = window.variants && window.variants.isIdentityTheftActive;
     const isFog = window.variants && window.variants.fogOfWarEnabled;
-    const isChess960 = window.variants && window.variants.chess960Enabled;
+    const isChess960 = window.variants && (window.variants.chess960Enabled || window.variants.hiddenQueenEnabled || board.flat().some(p => p?.type === 'G'));
     if (!showEval || isIdentityTheft || isFog || isChess960) return false;
     if (this.gameState === 'playing' && !over) return false;
     return true;
@@ -56,7 +56,7 @@ window.app = {
   const showBest = document.getElementById('showBestMoveToggle')?.checked !== false;
   const isIdentityTheft = window.variants && window.variants.isIdentityTheftActive;
   const isFog = window.variants && window.variants.fogOfWarEnabled;
-  const isChess960 = window.variants && window.variants.chess960Enabled;
+  const isChess960 = window.variants && (window.variants.chess960Enabled || window.variants.hiddenQueenEnabled || board.flat().some(p => p?.type === 'G'));
   if (!showBest || isIdentityTheft || isFog || isChess960) return false;
   if (this.gameState === 'playing' && !over) return false;
   return true;
@@ -98,14 +98,14 @@ window.app = {
       resignBtn.textContent = isAbort ? 'Abort' : 'Resign';
     }
     if (drawBtn) {
-      const showDraw = gameActive && !over && !window.variants.isDraftActive && !this.isReviewMode;
+      const showDraw = gameActive && !over && !window.variants.isDraftActive && !window.variants.isHidingQueen && !this.isReviewMode;
       drawBtn.style.display = showDraw ? 'block' : 'none';
     }
     if (rematchBtnStatus) {
       rematchBtnStatus.style.display = (gameActive && (over || this.isReviewMode) && this.activeGameId) ? 'block' : 'none';
     }
     if (undoBtn) {
-      const showUndo = gameActive && !over && !window.variants.isDraftActive && (multi.active || moveHistory.length > 0) && !this.isReviewMode;
+      const showUndo = gameActive && !over && !window.variants.isDraftActive && !window.variants.isHidingQueen && (multi.active || moveHistory.length > 0) && !this.isReviewMode;
       undoBtn.style.display = showUndo ? 'block' : 'none';
       
       // Online you take back your own move, so you need to have made one
@@ -274,6 +274,8 @@ if ((isEvalVisible || isBestMoveVisible) && window.analysis && !window.variants.
     const activeDraftColor = multi.active ? multi.myColor : this.draftColor;
     const isEditMode = (this.gameState !== 'playing' || over) && !multi.active && this.editorTool === 'edit';
     const suppressMoveHints = isDrafting || isEditMode;
+    const hidingColor = this.hidingColor, choosing = hidingColor && !window.variants.hiddenPicks[hidingColor];
+    const secretQueen = this.keepQueenSecret;
 
     // Premove: the lined-up move, or the piece picked up for one and where it may go
     const pmSquares = this.premove ? [this.premove.from, this.premove.to] : (this.premoveSel ? [this.premoveSel] : []);
@@ -322,6 +324,8 @@ if ((isEvalVisible || isBestMoveVisible) && window.analysis && !window.variants.
           }
         }
 
+        if (choosing && board[r][c]?.color === hidingColor && board[r][c].type === 'P') sq.classList.add('draft-valid');
+
         if (!isFogged) {
           if (premoveMarks.has(`${r},${c}`)) sq.classList.add('premove');
           if (premoveHints.has(`${r},${c}`)) sq.classList.add('mhint');
@@ -335,7 +339,7 @@ if ((isEvalVisible || isBestMoveVisible) && window.analysis && !window.variants.
           
           const showHints = document.getElementById('showHintsToggle')?.checked !== false;
           if (!suppressMoveHints && selectedSquare && showHints) {
-            const mv = legal.find(m => m.r === r && m.c === c);
+            const mv = legal.find(m => m.r === r && m.c === c && !(m.hq && secretQueen));
             if (mv) sq.classList.add(board[r][c] || mv.enp ? 'chint' : 'mhint');
           }
         }
@@ -354,9 +358,10 @@ if ((isEvalVisible || isBestMoveVisible) && window.analysis && !window.variants.
             if (shouldFlip) pe.classList.add('flip-piece');
             
             const isMyTurnOnline = (multi.active || this.botActive) ? (this.myColor === turn) : true;
-            if (canPremove ? piece.color === this.myColor : (piece.color === turn && !over && isMyTurnOnline && !isDrafting)) {
+            if (canPremove ? piece.color === this.myColor : (piece.color === turn && !over && isMyTurnOnline && !isDrafting && !hidingColor)) {
               pe.classList.add('mine');
             }
+            if (choosing && piece.color === hidingColor && piece.type === 'P') pe.classList.add('mine');
             // Allow draft edits on user pieces
             if (isDrafting && piece.color === activeDraftColor && !window.variants.draftLocked[activeDraftColor]) {
               pe.classList.add('mine');
@@ -369,6 +374,7 @@ if ((isEvalVisible || isBestMoveVisible) && window.analysis && !window.variants.
             pe.innerHTML = this.generateCompositeSVG(piece.color, pTypes);
           } else {
             pe.innerHTML = SVG[piece.color + piece.type];
+            if (piece.hq && !secretQueen) pe.insertAdjacentHTML('beforeend', `<span class="secret-queen">${window.icon('crown')}</span>`);
           }
           pe.dataset.p = piece.color + pTypes.join('');
           sq.appendChild(pe);
@@ -525,12 +531,12 @@ if ((isEvalVisible || isBestMoveVisible) && window.analysis && !window.variants.
 
   renderBars() {
     // Hide active players dots on draft
-    const isDrafting = window.variants.isDraftActive;
+    const isDrafting = window.variants.isDraftActive || window.variants.isHidingQueen;
     document.getElementById('barW').classList.toggle('active', turn === 'w' && !over && !isDrafting);
     document.getElementById('barB').classList.toggle('active', turn === 'b' && !over && !isDrafting);
 
-    const wCounts = { P: 0, N: 0, B: 0, R: 0, Q: 0 };
-    const bCounts = { P: 0, N: 0, B: 0, R: 0, Q: 0 };
+    const wCounts = { P: 0, N: 0, G: 0, B: 0, R: 0, Q: 0 };
+    const bCounts = { P: 0, N: 0, G: 0, B: 0, R: 0, Q: 0 };
 
     // Fog of War: don't reveal what the opponent captured until the game ends,
     // so count only the captures this player has seen.
@@ -558,7 +564,7 @@ if ((isEvalVisible || isBestMoveVisible) && window.analysis && !window.variants.
     const wm = Object.keys(wCounts).reduce((s, t) => s + wCounts[t] * (PIECE_VALUES[t] || 0), 0);
     const bm = Object.keys(bCounts).reduce((s, t) => s + bCounts[t] * (PIECE_VALUES[t] || 0), 0);
 
-    const types = ['P', 'N', 'B', 'R', 'Q'];
+    const types = ['P', 'G', 'N', 'B', 'R', 'Q'];
     let netW = [], netB = [];
 
     types.forEach(t => {
@@ -680,7 +686,7 @@ if ((isEvalVisible || isBestMoveVisible) && window.analysis && !window.variants.
   renderOpening() {
     const el = document.getElementById('openingName');
     const v = window.variants;
-    const hidden = moveHistory.length === 0 || v.chess960Enabled || v.identityTheftEnabled || v.draftEnabled
+    const hidden = moveHistory.length === 0 || v.chess960Enabled || v.identityTheftEnabled || v.draftEnabled || v.hiddenQueenEnabled
       || (v.fogOfWarEnabled && !over)    // it would give the opponent's moves away
       || !boardHistory[0] || boardToFen(boardHistory[0].board, 'w', castling, null).split(' ')[0] !== INIT_FEN.split(' ')[0];
     if (hidden) { el.hidden = true; this._openingKey = null; return; }
@@ -733,7 +739,7 @@ if ((isEvalVisible || isBestMoveVisible) && window.analysis && !window.variants.
     const el = document.getElementById('statusTxt');
     if (!el) return;
     // What the far player reads faces them, like their pieces do
-    el.classList.toggle('faces-across', !over && this.sitsAcross(turn));
+    el.classList.toggle('faces-across', !over && this.sitsAcross(this.hidingColor || turn));
     for (const c of ['w', 'b']) document.getElementById(c === 'w' ? 'barW' : 'barB').classList.toggle('faces-across', this.sitsAcross(c));
 
     if (window.multi && window.multi.active && window.multi.disconnectTimeRemaining !== null && window.multi.disconnectTimeRemaining !== undefined && window.multi.disconnectTimeRemaining <= 30) {
@@ -830,6 +836,8 @@ if ((isEvalVisible || isBestMoveVisible) && window.analysis && !window.variants.
       el.textContent = "Waiting for opponent to select powers...";
       return;
     }
+
+    if (this.hidingColor) { el.textContent = this.hidingStatus(); return; }
 
     // Draft phase status text
     if (window.variants.isDraftActive) {
@@ -1753,6 +1761,11 @@ if (window.variants && window.variants.diceChessEnabled) {
     if (isDraft) headers += `[Variant "Draft Mode"]\n`;
     if (isFog) headers += `[Variant "Fog of War"]\n`;
     if (window.variants && window.variants.chess960Enabled) headers += `[Variant "Chess960"]\n`;
+    if (window.variants.grasshopperEnabled) headers += `[Variant "Grasshopper"]\n`;
+    if (window.variants.hiddenQueenEnabled) {
+      const { w, b } = window.variants.hiddenPicks;
+      headers += `[Variant "Hidden Queen"]\n[HiddenQueens "${w || '-'} ${b || '-'}"]\n`;
+    }
     
     return headers + "\n";
   },
@@ -1908,7 +1921,7 @@ if (window.variants && window.variants.diceChessEnabled) {
     sq.dataset.kbd = '';
     if (!announce) return;
     // Described from what is drawn, so nothing hidden by fog or a secret draft is read out
-    const names = { K: 'king', Q: 'queen', R: 'rook', B: 'bishop', N: 'knight', P: 'pawn' };
+    const names = { K: 'king', Q: 'queen', R: 'rook', B: 'bishop', N: 'knight', P: 'pawn', G: 'grasshopper' };
     const p = sq.querySelector('.piece:not(.piece-ghost)')?.dataset.p;
     const what = sq.classList.contains('fog') ? 'hidden'
       : p ? `${p[0] === 'w' ? 'white' : 'black'} ${[...p.slice(1)].map(t => names[t]).join(' and ')}` : 'empty';
@@ -1918,6 +1931,7 @@ if (window.variants && window.variants.diceChessEnabled) {
 
   activateSquare(r, c) {
     if (window.pendingPowerSelection) return;
+    if (this.hidingColor) { this.pickHiddenQueen(r, c); return; }
     if (this.waitingForOpponent) {
       if (viewIndex !== moveHistory.length) jumpTo(moveHistory.length);
       else if (this.canPremove) this.premoveTap(r, c);
@@ -1935,6 +1949,11 @@ if (window.variants && window.variants.diceChessEnabled) {
 
   onPointerDown(e) {
     if (pointerId !== null || window.pendingPowerSelection) return;
+    if (this.hidingColor) {
+      const s = sqFromXY(e.clientX, e.clientY);
+      if (s) this.pickHiddenQueen(s.r, s.c);
+      return;
+    }
     
     // Lock controls online when it is opponent's turn (only if game is active)
 	if (this.waitingForOpponent) { this.premovePointerDown(e); return; }
@@ -2084,7 +2103,7 @@ if (window.variants && window.variants.diceChessEnabled) {
         if (mv) {
           this._dropSquare = { r: endSq.r, c: endSq.c };
           const mp = board[dragStartSquare.r][dragStartSquare.c];
-          if (this.checkPromo(mp, endSq.r, endSq.c)) {
+          if (this.checkPromo(mp, endSq.r, endSq.c, mv)) {
             showPromo(mp.color, p => this.execMove(dragStartSquare.r, dragStartSquare.c, endSq.r, endSq.c, mv, p));
           } else {
             clearHints();
@@ -2123,6 +2142,7 @@ if (window.variants && window.variants.diceChessEnabled) {
     if (!showHints) return;
     
     legal.forEach(m => {
+      if (m.hq && this.keepQueenSecret) return;
       const sq = boardEl.querySelector(`.sq[data-r="${m.r}"][data-c="${m.c}"]`);
       if (sq) {
         sq.classList.add(board[m.r][m.c] || m.enp ? 'chint' : 'mhint');
@@ -2155,7 +2175,7 @@ if (window.variants && window.variants.diceChessEnabled) {
       const mv = legal.find(m => m.r === r && m.c === c);
       if (mv) {
         const mp = board[sr][sc];
-        if (this.checkPromo(mp, r, c)) {
+        if (this.checkPromo(mp, r, c, mv)) {
           showPromo(mp.color, p => this.execMove(sr, sc, r, c, mv, p));
           return;
         }
@@ -2188,7 +2208,8 @@ if (window.variants && window.variants.diceChessEnabled) {
     return !multi.active || multi.myColor === turn;
   },
 
-  checkPromo(mp, r, c) {
+  checkPromo(mp, r, c, mv) {
+    if (mv?.hq) return false;   // it already is a queen
     const promoRank = mp.color === 'w' ? 0 : 7;
     const target = board[r][c];
     
@@ -2224,7 +2245,9 @@ if (window.variants && window.variants.diceChessEnabled) {
       identityTheftEnabled: document.getElementById('identityTheftToggle').checked,
       identityTheftMode: document.getElementById('identityTheftMode').value,
 	  handAndBrainEnabled: document.getElementById('handAndBrainToggle').checked,   // add this
-      chess960Enabled: chess960Enabled   // the server draws the starting position
+      chess960Enabled: chess960Enabled,   // the server draws the starting position
+      hiddenQueenEnabled: document.getElementById('hiddenQueenToggle').checked,
+      grasshopperEnabled: document.getElementById('grasshopperToggle').checked
     };
   },
 
@@ -2432,6 +2455,8 @@ if (window.variants && window.variants.diceChessEnabled) {
     window.variants.identityTheftMode = variants.identityTheftMode;
 	window.variants.handAndBrainEnabled = variants.handAndBrainEnabled;
     window.variants.chess960Enabled = !!variants.chess960Enabled;
+    window.variants.hiddenQueenEnabled = !!variants.hiddenQueenEnabled;
+    window.variants.grasshopperEnabled = !!variants.grasshopperEnabled;
 
     this.localReset();
     this.gameState = 'playing';
@@ -2453,7 +2478,7 @@ if (window.variants && window.variants.diceChessEnabled) {
   // A draft starts the clock, dice and brain itself when both armies are locked.
   startClockAndVariants(cc) {
     window.timer.init(cc.wTime, cc.bTime, cc.wInc, cc.bInc);
-    if (window.variants.draftEnabled) return;
+    if (window.variants.draftEnabled || window.variants.isHidingQueen) return;
     if (window.timer.enabled) window.timer.start(turn);
     if (window.variants.diceChessEnabled) window.variants.rollDice(turn);
     if (window.variants.handAndBrainEnabled) window.variants.requestBrainMove(turn);
@@ -2532,6 +2557,8 @@ if (window.variants && window.variants.diceChessEnabled) {
     if (v.identityTheftEnabled) variantLabels.push(`Identity Theft (${v.identityTheftMode})`);
     if (v.handAndBrainEnabled) variantLabels.push('Hand and Brain');
     if (v.chess960Enabled) variantLabels.push('Chess960');
+    if (v.hiddenQueenEnabled) variantLabels.push('Hidden Queen');
+    if (v.grasshopperEnabled) variantLabels.push('Grasshopper');
     if (variantLabels.length === 0) variantLabels.push('Standard Chess');
 
     const chipNodes = variantLabels.map(label => {
@@ -2753,6 +2780,8 @@ if (window.variants && window.variants.diceChessEnabled) {
     window.variants.fogOfWarEnabled = false; // Never online here
 	window.variants.handAndBrainEnabled = getT('handAndBrainToggleOffline');
     window.variants.chess960Enabled = getT('chess960ToggleOffline');
+    window.variants.hiddenQueenEnabled = getT('hiddenQueenToggleOffline');
+    window.variants.grasshopperEnabled = getT('grasshopperToggleOffline');
     if (window.variants.chess960Enabled) window.variants.draftEnabled = false;
 
     const clockConfig = this.readClockConfig('Offline');
@@ -2785,6 +2814,8 @@ if (window.variants && window.variants.diceChessEnabled) {
     if (window.variants.identityTheftEnabled) activeVariants.push('Identity Theft');
     if (window.variants.handAndBrainEnabled) activeVariants.push('Hand and Brain');
     if (window.variants.chess960Enabled) activeVariants.push('Chess960');
+    if (window.variants.hiddenQueenEnabled) activeVariants.push('Hidden Queen');
+    if (window.variants.grasshopperEnabled) activeVariants.push('Grasshopper');
 	  
     const variantStr = activeVariants.length > 0 ? activeVariants.join(', ') : 'Standard';
     
@@ -2819,7 +2850,9 @@ if (window.variants && window.variants.diceChessEnabled) {
         fogOfWarEnabled: !!window.variants.fogOfWarEnabled,
         draftEnabled: !!window.variants.draftEnabled,
         identityTheftEnabled: !!window.variants.identityTheftEnabled,
-		handAndBrainEnabled: !!window.variants.handAndBrainEnabled 
+		handAndBrainEnabled: !!window.variants.handAndBrainEnabled,
+        hiddenQueenEnabled: !!window.variants.hiddenQueenEnabled,
+        grasshopperEnabled: !!window.variants.grasshopperEnabled
       },
       isMultiplayer: !!multi.active,
       owner: window.auth.googleUID || null,
@@ -3074,7 +3107,9 @@ if (window.variants && window.variants.diceChessEnabled) {
         draftEnabled: window.variants.draftEnabled,
         identityTheftEnabled: window.variants.identityTheftEnabled,
         identityTheftMode: window.variants.identityTheftMode,
-		handAndBrainEnabled: window.variants.handAndBrainEnabled
+		handAndBrainEnabled: window.variants.handAndBrainEnabled,
+        hiddenQueenEnabled: window.variants.hiddenQueenEnabled,
+        grasshopperEnabled: window.variants.grasshopperEnabled
       };
       const clockConfig = multi.lastClockConfig || {
         wTime: window.timer ? Math.round(window.timer.whiteTime / 1000) : 0,
@@ -3091,7 +3126,7 @@ if (window.variants && window.variants.diceChessEnabled) {
       this.sendChallengeOrExplain(targetUser, variants, oppositeColor, clockConfig);
     } else {
       // Offline can restart immediately
-      this.localReset(window.variants.chess960Enabled ? generateChess960StartFen() : null);
+      this.localReset(startFenFor(window.variants));
       this.activeGameId = 'game-' + Date.now();
       this.gameState = 'playing';
       if (this.passPlayMode === 'rotate') flipped = false;
@@ -3202,9 +3237,9 @@ if (window.variants && window.variants.diceChessEnabled) {
 
   startGameNormal() {
     const isDraft = document.getElementById('draftModeToggleOffline')?.checked || false;
-    const isChess960 = document.getElementById('chess960ToggleOffline')?.checked || false;
+    const on = id => document.getElementById(id)?.checked || false;
     if (!isDraft) {
-      importFen(isChess960 ? generateChess960StartFen() : INIT_FEN, true);
+      importFen(startFenFor({ chess960Enabled: on('chess960ToggleOffline'), grasshopperEnabled: on('grasshopperToggleOffline') }), true);
     }
     this.startGame();
   },
@@ -3355,9 +3390,9 @@ function showPromo(color, cb) {
   promotionCallback = cb;
   const row = document.getElementById('promoRow'); row.innerHTML = '';
   row.closest('.overlay').classList.toggle('faces-across', window.app.sitsAcross(color));
-  ['Q', 'R', 'B', 'N'].forEach(t => {
+  ['Q', 'R', 'B', 'N', ...(window.variants.grasshopperEnabled ? ['G'] : [])].forEach(t => {
     const btn = document.createElement('button'); btn.className = 'pbtn';
-    btn.setAttribute('aria-label', { Q: 'Queen', R: 'Rook', B: 'Bishop', N: 'Knight' }[t]);
+    btn.setAttribute('aria-label', { Q: 'Queen', R: 'Rook', B: 'Bishop', N: 'Knight', G: 'Grasshopper' }[t]);
     btn.innerHTML = SVG[color + t];
     btn.onclick = () => {
       document.getElementById('promoOv').classList.remove('show');

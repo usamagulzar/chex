@@ -66,6 +66,7 @@ export class Game extends DurableObject {
       case 'move': no = m.play(color, msg.m, msg.n, now); break;
       case 'brain': no = m.setBrain(color, msg.p, msg.n); break;
       case 'draft': no = m.lockDraft(color, msg.fen, now); break;
+      case 'queen': no = m.hideQueen(color, msg.sq, now); break;
       case 'offer': no = m.offer(color, msg.k, now); break;
       case 'answer': no = m.answer(color, msg.yes === true, now); break;
       case 'resign': no = m.resign(color); break;
@@ -131,7 +132,8 @@ export class Game extends DurableObject {
     if (this.ctx.storage.kv.get('archived')) return;
     const names = { w: s.players.w.name, b: s.players.b.name }, cap = n => n.charAt(0).toUpperCase() + n.slice(1);
     const list = [['diceChessEnabled', 'Dice Chess'], ['fogOfWarEnabled', 'Fog of War'], ['draftEnabled', 'Draft Mode'],
-      ['identityTheftEnabled', 'Identity Theft'], ['handAndBrainEnabled', 'Hand and Brain'], ['chess960Enabled', 'Chess960']];
+      ['identityTheftEnabled', 'Identity Theft'], ['handAndBrainEnabled', 'Hand and Brain'], ['chess960Enabled', 'Chess960'],
+      ['hiddenQueenEnabled', 'Hidden Queen'], ['grasshopperEnabled', 'Grasshopper']];
     try {
       if (s.moves.length >= 4) {   // two each: shorter games aren't kept
         await saveOnlineGame(this.env, {

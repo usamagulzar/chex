@@ -27,7 +27,8 @@ Object.assign(window.app, {
 
   describeGame(variants, clock) {
     const names = [['diceChessEnabled', 'Dice Chess'], ['fogOfWarEnabled', 'Fog of War'], ['draftEnabled', 'Draft Mode'],
-      ['identityTheftEnabled', 'Identity Theft'], ['handAndBrainEnabled', 'Hand and Brain'], ['chess960Enabled', 'Chess960']]
+      ['identityTheftEnabled', 'Identity Theft'], ['handAndBrainEnabled', 'Hand and Brain'], ['chess960Enabled', 'Chess960'],
+      ['hiddenQueenEnabled', 'Hidden Queen'], ['grasshopperEnabled', 'Grasshopper']]
       .filter(([key]) => variants[key]).map(([, name]) => name);
     const span = s => (s % 60 === 0 ? `${s / 60} min` : `${s} sec`);
     let time = 'no time limit';

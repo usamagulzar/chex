@@ -26,9 +26,10 @@ Object.defineProperties(window.app, Object.getOwnPropertyDescriptors({
     const add = (y, x) => { if (inBounds(y, x) && (y !== r || x !== c) && !out.some(t => t.r === y && t.c === x)) out.push({ r: y, c: x }); };
     const rays = dirs => dirs.forEach(([dy, dx]) => { for (let i = 1; i < 8; i++) add(r + dy * i, c + dx * i); });
     const straight = [[0, 1], [0, -1], [1, 0], [-1, 0]], diagonal = [[1, 1], [1, -1], [-1, 1], [-1, -1]];
-    for (const t of p.types || [p.type]) {
+    for (const t of [...(p.types || [p.type]), ...(p.hq ? ['Q'] : [])]) {
       if (t === 'R' || t === 'Q') rays(straight);
       if (t === 'B' || t === 'Q') rays(diagonal);
+      if (t === 'G') [...straight, ...diagonal].forEach(([dy, dx]) => { for (let i = 2; i < 8; i++) add(r + dy * i, c + dx * i); });
       if (t === 'N') [[1, 2], [1, -2], [-1, 2], [-1, -2], [2, 1], [2, -1], [-2, 1], [-2, -1]].forEach(([y, x]) => add(r + y, c + x));
       if (t === 'P') {
         const d = p.color === 'w' ? -1 : 1;
@@ -126,7 +127,7 @@ Object.defineProperties(window.app, Object.getOwnPropertyDescriptors({
     const mv = legal.find(m => m.r === to.r && m.c === to.c);
     clearHints();
     if (!mv) return false;
-    if (!this.checkPromo(piece, to.r, to.c)) this.execMove(from.r, from.c, to.r, to.c, mv);
+    if (!this.checkPromo(piece, to.r, to.c, mv)) this.execMove(from.r, from.c, to.r, to.c, mv);
     else if (autoQueen) this.execMove(from.r, from.c, to.r, to.c, mv, 'Q');
     else showPromo(piece.color, p => this.execMove(from.r, from.c, to.r, to.c, mv, p));
     return true;

@@ -24,16 +24,19 @@ Object.assign(window.app, {
 
     const moved = m.n !== this.onlinePly;
     this.onlinePly = m.n;
-    if (!m.started) this.showDraftState(m);
+    if (!m.started) m.variants.hiddenQueenEnabled ? this.showHidingState(m) : this.showDraftState(m);
     else {
       const wasDrafting = window.variants.draftEnabled;
       if (wasDrafting) {
         window.variants.draftEnabled = false;
         if (!first) alert('Draft completed! The battle begins.');
       }
+      // Which hidden queens I know of: my own, one that showed itself, both at the end
+      const queens = /\[HiddenQueens [^\]]*\]/.exec(m.pgn || '')?.[0] || '';
       if (m.fog) this.showFogGame(m, moved && !first);
-      else if (first || wasDrafting || m.no || pgnMoves(m.pgn).join(' ') !== moveHistory.map(x => x.san).join(' ')) {
+      else if (first || wasDrafting || m.no || queens !== this.queensKnown || pgnMoves(m.pgn).join(' ') !== moveHistory.map(x => x.san).join(' ')) {
         this.onRemoteMove(m.pgn, moved && !first);
+        this.queensKnown = queens;
       }
       window.variants.allowedDiceTypes = m.dice || [];
       window.variants.brainSuggestedPiece = m.brain;
@@ -54,7 +57,7 @@ Object.assign(window.app, {
   beginOnlineGame(m) {
     this.onlineGame = m.id;
     this.onlinePly = null;
-    this.brainAsked = this.offerSeen = null;
+    this.brainAsked = this.offerSeen = this.queensKnown = this.hidingSetup = null;
     multi.active = true;
     multi.myColor = m.me;
     multi.opponentId = m.names[m.me === 'w' ? 'b' : 'w'];

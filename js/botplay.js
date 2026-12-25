@@ -15,7 +15,7 @@ Object.defineProperties(window.app, Object.getOwnPropertyDescriptors({
 
   // True while the other side (a bot or an online opponent) is to move
   get waitingForOpponent() {
-    if (this.gameState !== 'playing' || over || window.variants.isDraftActive) return false;
+    if (this.gameState !== 'playing' || over || window.variants.isDraftActive || window.variants.isHidingQueen) return false;
     if (multi.active) return this.liveTurn !== multi.myColor;
     return this.botActive && this.liveTurn !== this.bot.myColor;
   },
@@ -108,6 +108,7 @@ Object.defineProperties(window.app, Object.getOwnPropertyDescriptors({
     this.localReset(chess960 ? generateChess960StartFen() : null);
     const v = window.variants;
     v.diceChessEnabled = v.fogOfWarEnabled = v.draftEnabled = v.identityTheftEnabled = v.handAndBrainEnabled = false;
+    v.hiddenQueenEnabled = v.grasshopperEnabled = false;
     v.chess960Enabled = chess960;
     this.bot = { ...profile, myColor, clock, chess960, done: false };
     window.botEngine.evalCp = null;

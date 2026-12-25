@@ -72,6 +72,8 @@
 <body>
 <!-- Icons: Lucide (lucide.dev, ISC licence) -->
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+<symbol id="i-crown" viewBox="0 0 24 24"><path d="M11.562 3.266a.5.5 0 0 1 .876 0L15.39 8.87a1 1 0 0 0 1.516.294L21.183 5.5a.5.5 0 0 1 .798.519l-2.834 10.246a1 1 0 0 1-.956.734H5.81a1 1 0 0 1-.957-.734L2.02 6.02a.5.5 0 0 1 .798-.519l4.276 3.664a1 1 0 0 0 1.516-.294z" /> <path d="M5 21h14" /></symbol>
+<symbol id="i-grasshopper" viewBox="0 0 24 24"><path d="M3 16h11a5 5 0 0 0 5-5 3 3 0 0 0-3-3c-3 0-5 2-7 4z" /><path d="M9 16 6 5 2 20" /><path d="m13 16 2 4" /><path d="M17 8c0-2 1-4 4-4" /></symbol>
 <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 15V3" /><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" /><path d="m7 10 5 5 5-5" /></symbol>
 <symbol id="i-settings" viewBox="0 0 24 24"><path d="M9.671 4.136a2.34 2.34 0 0 1 4.659 0 2.34 2.34 0 0 0 3.319 1.915 2.34 2.34 0 0 1 2.33 4.033 2.34 2.34 0 0 0 0 3.831 2.34 2.34 0 0 1-2.33 4.033 2.34 2.34 0 0 0-3.319 1.915 2.34 2.34 0 0 1-4.659 0 2.34 2.34 0 0 0-3.32-1.915 2.34 2.34 0 0 1-2.33-4.033 2.34 2.34 0 0 0 0-3.831A2.34 2.34 0 0 1 6.35 6.051a2.34 2.34 0 0 0 3.319-1.915" /><circle cx="12" cy="12" r="3" /></symbol>
 <symbol id="i-user" viewBox="0 0 24 24"><path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2" /><circle cx="12" cy="7" r="4" /></symbol>
@@ -196,9 +198,11 @@
             <label class="variant-tile" title="Dice Chess: Dice pick which pieces can move" data-hint="Dice pick which pieces can move"><input type="checkbox" id="diceChessToggle" aria-label="Dice Chess"><svg class="ic" aria-hidden="true"><use href="#i-dices"/></svg><b>Dice</b></label>
             <label class="variant-tile" title="Fog of War: You only see what you attack" data-hint="You only see what you attack"><input type="checkbox" id="fogOfWarToggle" aria-label="Fog of War"><svg class="ic" aria-hidden="true"><use href="#i-cloud-fog"/></svg><b>Fog</b></label>
             <label class="variant-tile" title="Draft Mode: Buy your own army" data-hint="Buy your own army"><input type="checkbox" id="draftModeToggle" aria-label="Draft Mode"><svg class="ic" aria-hidden="true"><use href="#i-coins"/></svg><b>Draft</b></label>
-            <label class="variant-tile" title="Chess960: Shuffled back rank" data-hint="Shuffled back rank"><input type="checkbox" id="chess960Toggle" aria-label="Chess960"><svg class="ic" aria-hidden="true"><use href="#i-shuffle"/></svg><b>Chess960</b></label>
+            <label class="variant-tile" title="Chess960: Shuffled back rank" data-hint="Shuffled back rank"><input type="checkbox" id="chess960Toggle" aria-label="Chess960"><svg class="ic" aria-hidden="true"><use href="#i-shuffle"/></svg><b>960</b></label>
             <label class="variant-tile" title="Identity Theft: Captures steal powers" data-hint="Captures steal powers"><input type="checkbox" id="identityTheftToggle" aria-label="Identity Theft"><svg class="ic" aria-hidden="true"><use href="#i-venetian-mask"/></svg><b>Identity</b></label>
             <label class="variant-tile" title="Hand and Brain: Engine picks the piece type" data-hint="Engine picks the piece type"><input type="checkbox" id="handAndBrainToggle" aria-label="Hand and Brain"><svg class="ic" aria-hidden="true"><use href="#i-brain"/></svg><b>Brain</b></label>
+            <label class="variant-tile" title="Hidden Queen: One pawn is secretly a queen" data-hint="One pawn is secretly a queen"><input type="checkbox" id="hiddenQueenToggle" aria-label="Hidden Queen"><svg class="ic" aria-hidden="true"><use href="#i-crown"/></svg><b>Queen</b></label>
+            <label class="variant-tile" title="Grasshopper: Jumping pieces behind the pawns" data-hint="Jumping pieces behind the pawns"><input type="checkbox" id="grasshopperToggle" aria-label="Grasshopper"><svg class="ic" aria-hidden="true"><use href="#i-grasshopper"/></svg><b>Hopper</b></label>
             <div class="variant-extra"><label for="identityTheftMode">Captured power</label>
               <select id="identityTheftMode" class="select-input"><option value="steal">Replaces its own</option><option value="append">Adds to its own</option></select>
             </div>
@@ -284,9 +288,11 @@
             <div class="label-row"><span class="section-label">Variants</span><span class="variant-hint" aria-live="polite"></span></div>
             <label class="variant-tile" title="Dice Chess: Dice pick which pieces can move" data-hint="Dice pick which pieces can move"><input type="checkbox" id="diceChessToggleOffline" aria-label="Dice Chess"><svg class="ic" aria-hidden="true"><use href="#i-dices"/></svg><b>Dice</b></label>
             <label class="variant-tile" title="Draft Mode: Buy your own army" data-hint="Buy your own army"><input type="checkbox" id="draftModeToggleOffline" aria-label="Draft Mode"><svg class="ic" aria-hidden="true"><use href="#i-coins"/></svg><b>Draft</b></label>
-            <label class="variant-tile" title="Chess960: Shuffled back rank" data-hint="Shuffled back rank"><input type="checkbox" id="chess960ToggleOffline" aria-label="Chess960"><svg class="ic" aria-hidden="true"><use href="#i-shuffle"/></svg><b>Chess960</b></label>
+            <label class="variant-tile" title="Chess960: Shuffled back rank" data-hint="Shuffled back rank"><input type="checkbox" id="chess960ToggleOffline" aria-label="Chess960"><svg class="ic" aria-hidden="true"><use href="#i-shuffle"/></svg><b>960</b></label>
             <label class="variant-tile" title="Identity Theft: Captures steal powers" data-hint="Captures steal powers"><input type="checkbox" id="identityTheftToggleOffline" aria-label="Identity Theft"><svg class="ic" aria-hidden="true"><use href="#i-venetian-mask"/></svg><b>Identity</b></label>
             <label class="variant-tile" title="Hand and Brain: Engine picks the piece type" data-hint="Engine picks the piece type"><input type="checkbox" id="handAndBrainToggleOffline" aria-label="Hand and Brain"><svg class="ic" aria-hidden="true"><use href="#i-brain"/></svg><b>Brain</b></label>
+            <label class="variant-tile" title="Hidden Queen: One pawn is secretly a queen" data-hint="One pawn is secretly a queen"><input type="checkbox" id="hiddenQueenToggleOffline" aria-label="Hidden Queen"><svg class="ic" aria-hidden="true"><use href="#i-crown"/></svg><b>Queen</b></label>
+            <label class="variant-tile" title="Grasshopper: Jumping pieces behind the pawns" data-hint="Jumping pieces behind the pawns"><input type="checkbox" id="grasshopperToggleOffline" aria-label="Grasshopper"><svg class="ic" aria-hidden="true"><use href="#i-grasshopper"/></svg><b>Hopper</b></label>
             <div class="variant-extra"><label for="identityTheftModeOffline">Captured power</label>
               <select id="identityTheftModeOffline" class="select-input"><option value="steal">Replaces its own</option><option value="append">Adds to its own</option></select>
             </div>
@@ -567,6 +573,7 @@
 <script src="js/app.js"></script>
 <script src="js/botplay.js"></script>
 <script src="js/premove.js"></script>
+<script src="js/hidden-queen.js"></script>
 <script src="js/online.js"></script>
 <script src="js/invites.js"></script>
 <script>

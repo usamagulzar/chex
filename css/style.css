@@ -325,6 +325,9 @@ html[data-theme^="light"] .p-clock.clock-active { background: #1a1d22; color: #f
 .piece-combo > div:first-child { width: 88%; height: 88%; top: 0; left: 0; }
 .piece-combo > div:last-child { width: 48%; height: 48%; right: 0; bottom: 0; border-radius: 50%; background: #f7f7f5; box-shadow: 0 0 0 1.5px var(--accent-fill); }
 
+.secret-queen { position: absolute; right: 2%; top: 2%; width: 40%; height: 40%; display: grid; place-items: center; border-radius: 50%; background: var(--accent-fill); color: #fff; }
+.secret-queen .ic { width: 68%; height: 68%; }
+
 .coord {
   position: absolute; z-index: 1;
   font-size: max(9px, calc(var(--sq) * 0.145)); font-weight: 600; line-height: 1;
@@ -372,17 +375,17 @@ html[data-theme^="light"] .p-clock.clock-active { background: #1a1d22; color: #f
 .tab.active svg { color: var(--accent); }
 .tab:focus-visible { outline-offset: -4px; }
 
-.variant-grid { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 8px; }
+.variant-grid { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 8px; }
 .variant-grid .label-row { grid-column: 1 / -1; }
 .variant-hint { font-size: 0.8rem; line-height: 18px; color: var(--dim); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .variant-tile {
-  position: relative; grid-column: span 2; height: 40px; min-width: 0;
+  position: relative; grid-column: span 3; height: 40px; min-width: 0;
   display: flex; align-items: center; justify-content: center; gap: 7px;
   background: var(--panel2); border-radius: var(--r-md);
   cursor: pointer; transition: background 0.12s;
 }
-/* five tiles: three, then two wide ones */
-.variant-grid:not(:has(.variant-tile:nth-of-type(6))) .variant-tile:nth-of-type(n + 4) { grid-column: span 3; }
+/* eight tiles: 4 + 4; seven: 4 + 3 */
+.variant-grid:not(:has(.variant-tile:nth-of-type(8))) .variant-tile:nth-of-type(n + 5) { grid-column: span 4; }
 .variant-tile:hover { background: var(--panel3); }
 .variant-tile input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
 .variant-tile .ic { color: var(--dim); }
