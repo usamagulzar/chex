@@ -393,11 +393,11 @@ html[data-theme^="light"] .p-clock.clock-active { background: #1a1d22; color: #f
 .bot-about { min-height: 2.8em; font-size: 0.9rem; line-height: 1.4; color: var(--dim); }
 .bot-grid { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 6px; }
 .bot-tile {
-  display: flex; flex-direction: column; align-items: center; min-width: 0; padding: 4px 4px 5px;
+  display: flex; flex-direction: column; align-items: center; min-width: 0; padding: 4px 0 5px;
   border: 0; border-radius: var(--r-md); background: none; line-height: 1.25;
 }
-.bot-tile .bot-face { width: 100%; max-width: 54px; aspect-ratio: 1; margin-bottom: 3px; }
-.bot-tile b { max-width: 100%; font-size: 0.8rem; font-weight: 600; overflow: hidden; text-overflow: ellipsis; }
+.bot-tile .bot-face { width: calc(100% - 8px); max-width: 54px; aspect-ratio: 1; margin-bottom: 3px; }
+.bot-tile b { max-width: 100%; font-size: 0.78rem; font-weight: 600; overflow: hidden; text-overflow: ellipsis; }
 .bot-tile small { font-size: 0.75rem; color: var(--dim); font-variant-numeric: tabular-nums; }
 .bot-tile:hover { background: var(--panel2); }
 .bot-tile[aria-checked="true"] { background: var(--accent-soft); box-shadow: inset 0 0 0 2px var(--accent); }
