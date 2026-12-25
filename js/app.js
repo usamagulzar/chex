@@ -3349,7 +3349,7 @@ function triggerImport() {
   viewIndex = moveHistory.length;
   liveState = null;
   const named = tag => new RegExp(`\\[${tag}\\s+"([^"?]+)"]`).exec(val)?.[1];
-  window.app.pastNames = { w: named('White'), b: named('Black') };
+  window.app.pastNames = { w: named('White'), b: named('Black'), ratings: { w: +named('WhiteElo') || 0, b: +named('BlackElo') || 0 } };
   
   window.app.renderAll();
 }

@@ -65,7 +65,9 @@ class EnginePool {
       // The deepest search that finished all its lines
       const done = Object.keys(job.depths).map(Number).sort((a, b) => b - a).map(d => job.depths[d]);
       const most = Math.max(0, ...done.map(l => l.length));
-      job.resolve(done.find(l => l.length === most && l[0] && l.every(Boolean)) || null);
+      const lines = done.find(l => l.length === most && l[0] && l.every(Boolean));
+      // Cut off halfway through a depth, it can name one move twice
+      job.resolve(lines?.filter((l, i) => !i || l.uci !== lines[0].uci) || null);
       this.next(e);
     }
   }
@@ -241,7 +243,7 @@ window.review = {
   judge() {
     const { positions, moves, dice } = this.game;
     if (!dice) backUpScores(positions, moves);
-    this.grades = gradeMoves(positions, moves);
+    this.grades = gradeMoves(positions, moves, window.app.pastNames?.ratings);
     let last = 0.5;
     this.scores = positions.map((p, i) => (p.end || (dice && i ? positions[i - 1].playedScore : p.lines?.[0]?.score) || null));
     this.chances = this.scores.map(s => (last = s ? winChance(s) : last));

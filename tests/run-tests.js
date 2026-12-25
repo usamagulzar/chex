@@ -227,14 +227,13 @@ console.log('Opening names');
   const Q = '4k3/pp3ppp/8/8/8/8/PP3PPP/3QK3 w - - 0 1', cp = n => `{ cp: ${n} }`;
   const grade = (fen, mv, best, bestScore, second, secondScore, reply, extra = '') => run(ctx, `gradeOf('${fen}', '${mv}', ['${best}', ${bestScore}, '${second}', ${secondScore}], ${reply}${extra && ', ' + extra})`);
   check('review: best move', grade(Q, 'd1d5', 'd1d5', cp(30), 'd1d4', cp(25), cp(30)), 'best');
-  check('review: excellent', grade(Q, 'd1d5', 'd1d4', cp(30), 'd1d3', cp(25), cp(15)), 'excellent');
-  check('review: good', grade(Q, 'd1d5', 'd1d4', cp(30), 'd1d3', cp(25), cp(-10)), 'good');
-  check('review: inaccuracy', grade(Q, 'd1d5', 'd1d4', cp(30), 'd1d3', cp(25), cp(-50)), 'inaccuracy');
-  check('review: mistake', grade(Q, 'd1d5', 'd1d4', cp(30), 'd1d3', cp(25), cp(-130)), 'mistake');
-  check('review: blunder', grade(Q, 'd1d5', 'd1d4', cp(30), 'd1d3', cp(25), cp(-400)), 'blunder');
+  check('review: excellent', grade(Q, 'd1d5', 'd1d4', cp(30), 'd1d3', cp(25), cp(20)), 'excellent');
+  check('review: good', grade(Q, 'd1d5', 'd1d4', cp(30), 'd1d3', cp(25), cp(5)), 'good');
+  check('review: inaccuracy', grade(Q, 'd1d5', 'd1d4', cp(30), 'd1d3', cp(25), cp(-20)), 'inaccuracy');
+  check('review: mistake', grade(Q, 'd1d5', 'd1d4', cp(30), 'd1d3', cp(25), cp(-60)), 'mistake');
+  check('review: blunder', grade(Q, 'd1d5', 'd1d4', cp(30), 'd1d3', cp(25), '{ mate: -5 }'), 'blunder');
   check('review: the same pawns matter less when winning', grade(Q, 'd1d5', 'd1d4', cp(1500), 'd1d3', cp(1400), cp(1100)), 'excellent');
-  check('review: allowing a quick mate is a blunder', grade(Q, 'd1d5', 'd1d4', cp(-300), 'd1d3', cp(-310), '{ mate: -2 }'), 'blunder');
-  check('review: letting a mate go while still winning is a miss', grade(Q, 'd1d5', 'd1d4', '{ mate: 2 }', 'd1d3', cp(400), cp(300)), 'miss');
+  check('review: a slower win than the mate that was there is still good', grade(Q, 'd1d5', 'd1d4', '{ mate: 2 }', 'd1d3', cp(900), cp(800)), 'good');
   check('review: the only good move is great', grade(Q, 'd1d5', 'd1d5', cp(200), 'd1d4', cp(-100), cp(200)), 'great');
   check('review: book', grade(Q, 'd1d5', 'd1d4', cp(30), 'd1d3', cp(25), cp(10), '{ book: true }'), 'book');
   const GIFT = '4k3/ppp2ppp/8/3p4/8/8/PPP2PPP/3QK2R w - - 0 1';
@@ -247,7 +246,9 @@ console.log('Opening names');
   check('review: a deeper look after the move corrects the score before it', run(ctx, `(() => {
     const ps = [{ turn: 'b', lines: [{ uci: 'f6d7', score: { cp: 233 } }, { uci: 'e6d7', score: { cp: 724 } }] }, { turn: 'w', lines: [{ uci: 'b3b8', score: { mate: 2 } }] }];
     backUpScores(ps, [{ uci: 'f6d7' }]); return ps[0].lines.map(l => l.uci); })()`), ['e6d7', 'f6d7']);
-  check('review: accuracy of a perfect and a poor side', run(ctx, `(() => { const g = [0, 0.3, 0, 0.2, 0, 0.1].map(loss => ({ loss })); const a = gameAccuracy(g); return [a.w, a.b > 25 && a.b < 55]; })()`), [100, true]);
+  // Forced moves don't count, a bad move takes points away
+  check('review: accuracy of a perfect and a poor side', run(ctx, `(() => { const g = [0, 0.3, 0, 0.05, 0, 0].map((cost, i) => ({ cost, grade: i === 5 ? 'forced' : 'best' })); const a = gameAccuracy(g); return [a.w, a.b]; })()`), [100, 0]);
+  check('review: accuracy is the average of the moves', run(ctx, `(() => { const g = [0, 0, 0.05, 0].map(cost => ({ cost, grade: 'good' })); return gameAccuracy(g); })()`), { w: 72.75, b: 100 });
 }
 
 console.log(`\n${passes} passed, ${failures} failed`);
