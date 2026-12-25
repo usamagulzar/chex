@@ -149,7 +149,10 @@ window.app = {
     const gameWrap = document.querySelector('.game-wrap');
     if (gameWrap) {
       gameWrap.classList.toggle('has-eval', isEvalVisible);
-      gameWrap.classList.toggle('in-setup-flow', this.gameState === 'setup');
+      const inSetup = this.gameState === 'setup';
+      // On phones the menu and the board are stacked: show the top of whichever comes next
+      if (gameWrap.classList.contains('in-setup-flow') !== inSetup) window.scrollTo(0, 0);
+      gameWrap.classList.toggle('in-setup-flow', inSetup);
     }
     
 this.isEvalVisibleCached = isEvalVisible;   // let engine.js read this without recomputing
@@ -264,12 +267,13 @@ if ((isEvalVisible || isBestMoveVisible) && window.analysis && !window.variants.
         const r = getDisplayRow(rIdx), c = getDisplayCol(cIdx);
         const light = (r + c) % 2 === 0;
         const sq = document.createElement('div');
+        if (this._kbd && this._kbd.r === r && this._kbd.c === c) sq.dataset.kbd = '';
         sq.className = 'sq ' + (light ? 'light' : 'dark');
         sq.dataset.r = r;
         sq.dataset.c = c;
 
         // Render coordinate inside the square
-        if (cIdx === 7) {
+        if (cIdx === 0) {
           const rankLbl = document.createElement('span');
           rankLbl.className = 'coord rank-coord';
           rankLbl.textContent = 8 - r;
@@ -490,10 +494,7 @@ if ((isEvalVisible || isBestMoveVisible) && window.analysis && !window.variants.
     const p1 = SVG[color + types[0]];
     const p2 = SVG[color + types[1]];
     return `
-      <div style="position:relative;width:100%;height:100%">
-        <div style="width:85%;height:85%;position:absolute;top:0;left:0">${p1}</div>
-        <div style="width:50%;height:50%;position:absolute;bottom:-2px;right:-2px;background:var(--panel2);border:1px solid var(--gold);border-radius:4px;padding:1px">${p2}</div>
-      </div>
+      <div class="piece-combo"><div>${p1}</div><div>${p2}</div></div>
     `;
   },
 
@@ -565,6 +566,7 @@ if ((isEvalVisible || isBestMoveVisible) && window.analysis && !window.variants.
       const nextBtn = document.getElementById('histNextBtn');
       if (prevBtn) prevBtn.disabled = true;
       if (nextBtn) nextBtn.disabled = true;
+      this.syncHistEnds();
       return;
     }
 
@@ -645,6 +647,29 @@ if ((isEvalVisible || isBestMoveVisible) && window.analysis && !window.variants.
     const nextBtn = document.getElementById('histNextBtn');
     if (prevBtn) prevBtn.disabled = viewIndex <= 0;
     if (nextBtn) nextBtn.disabled = viewIndex >= moveHistory.length;
+    this.syncHistEnds();
+    this.announceMove(isOpponentMove);
+  },
+
+  syncHistEnds() {
+    const firstBtn = document.getElementById('histFirstBtn');
+    const lastBtn = document.getElementById('histLastBtn');
+    const flipBtn = document.getElementById('flipBoardBtn');
+    if (firstBtn) firstBtn.disabled = moveHistory.length === 0 || viewIndex <= 0;
+    if (lastBtn) lastBtn.disabled = moveHistory.length === 0 || viewIndex >= moveHistory.length;
+    // Online, the board always faces your own side (sqFromXY relies on it)
+    if (flipBtn) flipBtn.disabled = multi.active;
+    if (moveHistory.length === 0) this._announced = 0;
+  },
+
+  // Screen readers: say each new move once, unless Fog of War hides it
+  announceMove(isHidden) {
+    const n = moveHistory.length;
+    if (this._announced === n) return;
+    const grew = n > (this._announced || 0);
+    this._announced = n;
+    const side = (n - 1) % 2 === 0 ? 'w' : 'b';
+    if (grew && !isHidden(side)) window.ui.announce(`${side === 'w' ? 'White' : 'Black'} played ${moveHistory[n - 1].san}`);
   },
 
   renderStatus() {
@@ -654,7 +679,7 @@ if ((isEvalVisible || isBestMoveVisible) && window.analysis && !window.variants.
     if (window.multi && window.multi.active && window.multi.disconnectTimeRemaining !== null && window.multi.disconnectTimeRemaining !== undefined && window.multi.disconnectTimeRemaining <= 30) {
       const isAbort = (window.moveHistory && window.moveHistory.length < 2);
       const actionWord = isAbort ? 'aborting' : 'resigning';
-      el.innerHTML = `<span style="color: #ff4a4a; font-weight: bold;">Disconnected... ${actionWord} in ${window.multi.disconnectTimeRemaining}s</span>`;
+      el.innerHTML = `<span class="status-warn">Disconnected... ${actionWord} in ${window.multi.disconnectTimeRemaining}s</span>`;
       return;
     }
 
@@ -664,7 +689,12 @@ if ((isEvalVisible || isBestMoveVisible) && window.analysis && !window.variants.
       } else {
         const title = document.getElementById('resultTitle')?.textContent || 'Game Over';
         const sub = document.getElementById('resultSub')?.textContent || '';
-        el.textContent = sub ? `${title} - ${sub}` : title;
+        el.textContent = title;
+        if (sub) {
+          const how = document.createElement('small');
+          how.textContent = sub;
+          el.appendChild(how);
+        }
         return;
       }
     }
@@ -715,7 +745,7 @@ if ((isEvalVisible || isBestMoveVisible) && window.analysis && !window.variants.
         return;
       }
       
-      let txt = moveHistory.length > 0 ? "Analysis Mode" : "Game Setup Phase";
+      let txt = moveHistory.length > 0 ? "Analysis" : "Set up a game";
       
       // Show dice for the move currently selected in review/history
       const reviewDice = (viewIndex < moveHistory.length) ? moveHistory[viewIndex]?.dice : null;
@@ -745,7 +775,7 @@ if ((isEvalVisible || isBestMoveVisible) && window.analysis && !window.variants.
       if (lockedSelf) {
         el.textContent = "Locked in. Waiting for opponent...";
       } else {
-        el.textContent = `Drafting: ${points} pts left`;
+        el.textContent = `${activeColor === 'w' ? 'White' : 'Black'}: build your army`;
       }
       return;
     }
@@ -761,7 +791,7 @@ if ((isEvalVisible || isBestMoveVisible) && window.analysis && !window.variants.
     }
     let txt = '';
     if (over && viewIndex < moveHistory.length) {
-      txt += '<span style="color:var(--gold); font-weight:bold; font-size:0.75rem; display:block; margin-bottom:2px;">REVIEW MODE</span>';
+      txt += '<span class="status-tag">Reviewing</span>';
     }
     txt += escapeHtml(turnName) + ((!isFog && inCheck(turn, board)) ? ' is in check!' : ' to move');
 
@@ -827,27 +857,28 @@ if ((isEvalVisible || isBestMoveVisible) && window.analysis && !window.variants.
     const lockedSelf = window.variants.draftLocked[activeColor];
     const points = window.variants.draftPointsLeft[activeColor];
 
-    let html = `<div class="draft-pts">Draft Points Left: <strong>${points}</strong></div>`;
+    let html = `<div class="status-body"><div class="draft-pts"><span>Draft points left</span><strong>${points}</strong></div>`;
     
     if (!lockedSelf) {
       const types = ['P', 'N', 'B', 'R', 'Q', 'K'];
       html += `<div class="draft-bank">`;
       types.forEach(t => {
         const cost = window.variants.getPieceCost(t);
-        const label = t === 'K' ? 'Free' : `(${cost})`;
+        const label = t === 'K' ? 'Free' : cost;
         const activeClass = window.variants.draftActivePieceType === t ? 'active' : '';
         html += `
           <button class="draft-piece-btn ${activeClass}" onclick="window.app.selectDraftPiece('${t}')">
             ${SVG[activeColor + t]}
-            <span>${t} ${label}</span>
+            <span>${label}</span>
           </button>
         `;
       });
       html += `</div>`;
-      html += `<button class="btn primary" style="width:100%;margin-top:6px" onclick="window.app.lockDraftSelf()">Lock Draft</button>`;
+      html += `<button class="btn primary lg block" onclick="window.app.lockDraftSelf()">Lock in army</button>`;
     } else {
-      html += `<div class="draft-pts" style="color:var(--dim)">Draft setup submitted successfully.</div>`;
+      html += `<p class="panel-hint">Your army is locked in.</p>`;
     }
+    html += `</div>`;
 
     container.innerHTML = html;
   },
@@ -904,13 +935,10 @@ if ((isEvalVisible || isBestMoveVisible) && window.analysis && !window.variants.
     
     let html = `
       <div class="card-hd">Board Editor</div>
-      <div class="status-body" style="padding:10px; gap:8px; display:flex; flex-direction:column;">
-        <div style="font-size:0.7rem; color:var(--dim); text-align:center; margin-bottom: 2px;">
-          Select a piece below, then click a square to place it.<br>Click it again to erase. Click <strong>Exit Edit</strong> when done.
-        </div>
+      <div class="status-body">
+        <p class="panel-hint">Pick a piece, then click a square to place it. Click it again to remove it.</p>
         
-        <div style="font-size:0.72rem; color:var(--gold); font-weight:600; margin-bottom:-4px;">White Pieces:</div>
-        <div class="draft-bank" style="margin-top:2px; background:var(--panel2); padding:4px;">
+        <div class="draft-bank" aria-label="White pieces">
     `;
     
     const types = ['P', 'N', 'B', 'R', 'Q', 'K'];
@@ -928,8 +956,7 @@ if ((isEvalVisible || isBestMoveVisible) && window.analysis && !window.variants.
     html += `
       </div>
       
-      <div style="font-size:0.72rem; color:var(--gold); font-weight:600; margin-top:4px; margin-bottom:-4px;">Black Pieces:</div>
-      <div class="draft-bank" style="margin-top:2px; background:var(--panel2); padding:4px;">
+      <div class="draft-bank" aria-label="Black pieces">
     `;
     
     types.forEach(t => {
@@ -952,12 +979,12 @@ if ((isEvalVisible || isBestMoveVisible) && window.analysis && !window.variants.
     let castlingHtml = '';
     if (canWK || canWQ || canBK || canBQ) {
       castlingHtml += `
-        <div style="font-size:0.72rem; color:var(--gold); font-weight:600; margin-top:4px; margin-bottom:-4px;">Castling Rights:</div>
-        <div style="background:var(--panel2); padding:6px; border-radius:6px; display:flex; flex-direction:column; gap:4px;">
+        <div class="section-label">Castling allowed</div>
+        <div class="castling-grid">
       `;
       if (canWK) {
         castlingHtml += `
-          <label style="display:flex; align-items:center; gap:6px; font-size:0.7rem; cursor:pointer;">
+          <label class="check-label">
             <input type="checkbox" ${castling.wK ? 'checked' : ''} onchange="window.app.toggleEditorCastling('wK')">
             White King-side (O-O)
           </label>
@@ -965,7 +992,7 @@ if ((isEvalVisible || isBestMoveVisible) && window.analysis && !window.variants.
       }
       if (canWQ) {
         castlingHtml += `
-          <label style="display:flex; align-items:center; gap:6px; font-size:0.7rem; cursor:pointer;">
+          <label class="check-label">
             <input type="checkbox" ${castling.wQ ? 'checked' : ''} onchange="window.app.toggleEditorCastling('wQ')">
             White Queen-side (O-O-O)
           </label>
@@ -973,7 +1000,7 @@ if ((isEvalVisible || isBestMoveVisible) && window.analysis && !window.variants.
       }
       if (canBK) {
         castlingHtml += `
-          <label style="display:flex; align-items:center; gap:6px; font-size:0.7rem; cursor:pointer;">
+          <label class="check-label">
             <input type="checkbox" ${castling.bK ? 'checked' : ''} onchange="window.app.toggleEditorCastling('bK')">
             Black King-side (O-O)
           </label>
@@ -981,7 +1008,7 @@ if ((isEvalVisible || isBestMoveVisible) && window.analysis && !window.variants.
       }
       if (canBQ) {
         castlingHtml += `
-          <label style="display:flex; align-items:center; gap:6px; font-size:0.7rem; cursor:pointer;">
+          <label class="check-label">
             <input type="checkbox" ${castling.bQ ? 'checked' : ''} onchange="window.app.toggleEditorCastling('bQ')">
             Black Queen-side (O-O-O)
           </label>
@@ -994,22 +1021,20 @@ if ((isEvalVisible || isBestMoveVisible) && window.analysis && !window.variants.
     html += `
         </div>
         ${castlingHtml}
-        <div class="btn-row" style="margin-top:6px; width:100%;">
-          <button class="btn" style="flex:1; font-size:0.72rem; padding:6px 2px;" onclick="window.app.clearEditorBoard()">Clear</button>
-          <button class="btn" style="flex:1; font-size:0.72rem; padding:6px 2px;" onclick="window.app.resetEditorBoard()">Reset</button>
-          <button class="btn" style="flex:1; font-size:0.72rem; padding:6px 2px;" onclick="window.app.undoEditorChange()" ${hasUndo ? '' : 'disabled style="opacity:0.5; cursor:not-allowed;"'}>Undo</button>
-          <button class="btn" style="flex:1; font-size:0.72rem; padding:6px 2px;" onclick="window.app.flipEditorBoard()">Flip</button>
+        <div class="btn-row">
+          <button class="btn" onclick="window.app.clearEditorBoard()">Clear</button>
+          <button class="btn" onclick="window.app.resetEditorBoard()">Reset</button>
+          <button class="btn" onclick="window.app.undoEditorChange()" ${hasUndo ? '' : 'disabled'}>Undo</button>
+          <button class="btn" onclick="window.app.flipEditorBoard()">Flip</button>
         </div>
-        <div class="btn-row" style="margin-top:6px; width:100%;">
-          <button class="btn primary" style="flex:1; font-size:0.72rem; padding:6px 2px;" onclick="window.app.toggleBoardEditor()">Exit Edit</button>
-        </div>
+        <button class="btn primary lg block" onclick="window.app.toggleBoardEditor()">Done editing</button>
       </div>
     `;
     
     container.innerHTML = html;
   },
 
-  toggleBoardEditor() {
+  async toggleBoardEditor() {
     if (multi.active) {
       alert("Board editing is disabled in multiplayer games.");
       return;
@@ -1073,9 +1098,8 @@ if ((isEvalVisible || isBestMoveVisible) && window.analysis && !window.variants.
     } else {
       // If we were playing, pause/end the game and switch to setup/edit state
       if (this.gameState === 'playing' && !over) {
-        if (!confirm("Editing the board will end the current game and enter custom setup. Proceed?")) {
-          return;
-        }
+        const ok = await window.ui.confirm('This ends the current game and opens the board editor.', { title: 'Edit the board?', ok: 'End game and edit', danger: true });
+        if (!ok || multi.active || this.editorTool === 'edit') return;
         this.gameState = 'setup';
         over = true;
         viewIndex = moveHistory.length;
@@ -1370,6 +1394,7 @@ if (window.variants && window.variants.diceChessEnabled) {
         document.getElementById('resultSub').textContent = sub;
         document.getElementById('resultBanner').classList.add('show');
         if (!isMate && !(cap && cap.type === 'K')) window.audio.playSound('end');
+        window.app.renderStatus();
       }, TIMING.RESULT_BANNER_DELAY_MS);
     };
 
@@ -1416,19 +1441,20 @@ if (window.variants && window.variants.diceChessEnabled) {
     confirmBtn.disabled = true;
 
     types.forEach(t => {
-      const btn = document.createElement('div');
-      btn.className = 'pbtn';
-      btn.style.width = '48px'; btn.style.height = '48px';
+      const btn = document.createElement('button');
+      btn.className = 'pbtn sm';
+      btn.setAttribute('aria-label', { K: 'King', Q: 'Queen', R: 'Rook', B: 'Bishop', N: 'Knight', P: 'Pawn' }[t]);
+      btn.setAttribute('aria-pressed', 'false');
       btn.innerHTML = SVG[color + t];
       btn.dataset.type = t;
       btn.addEventListener('click', () => {
         const selectedList = window.pendingPowerSelection.selected;
         if (selectedList.includes(t)) {
           selectedList.splice(selectedList.indexOf(t), 1);
-          btn.style.borderColor = 'var(--border)';
+          btn.setAttribute('aria-pressed', 'false');
         } else if (selectedList.length < 2) {
           selectedList.push(t);
-          btn.style.borderColor = 'var(--gold)';
+          btn.setAttribute('aria-pressed', 'true');
         }
         confirmBtn.disabled = selectedList.length !== 2;
       });
@@ -1697,17 +1723,27 @@ if (window.variants && window.variants.diceChessEnabled) {
         if (moveHistory.length > 0 && viewIndex < moveHistory.length) jumpTo(viewIndex + 1);
       });
     }
+    const histFirstBtn = document.getElementById('histFirstBtn');
+    if (histFirstBtn) histFirstBtn.addEventListener('click', () => { if (viewIndex > 0) jumpTo(0); });
+    const histLastBtn = document.getElementById('histLastBtn');
+    if (histLastBtn) histLastBtn.addEventListener('click', () => { if (viewIndex < moveHistory.length) jumpTo(moveHistory.length); });
+    const flipBoardBtn = document.getElementById('flipBoardBtn');
+    if (flipBoardBtn) flipBoardBtn.addEventListener('click', () => { if (!multi.active) this.flipEditorBoard(); });
+    this.bindBoardKeyboard(boardEl);
+
     const histClearBtn = document.getElementById('histClearBtn');
     if (histClearBtn) {
-      histClearBtn.addEventListener('click', () => {
-        if (confirm('Clear the board and start a new game? This will erase the current move history.')) {
-          newGame();
-        }
+      histClearBtn.addEventListener('click', async () => {
+        const ok = await window.ui.confirm('This erases the current moves and resets the board.', { title: 'Clear the board?', ok: 'Clear board', danger: true });
+        if (ok && !histClearBtn.disabled) newGame();
       });
     }
 
     // Keyboard Arrow navigation & Escape bindings
     document.addEventListener('keydown', e => {
+      // Leave the keys alone while typing, choosing an option or using a dialog
+      if (e.target.closest && e.target.closest('input, textarea, select, [role="tablist"], [role="radiogroup"]')) return;
+      if (document.querySelector('.overlay.show')) return;
       if (e.key === 'Escape' && selectedSquare && !over) {
         clearHints();
         this.renderAll();
@@ -1758,10 +1794,6 @@ if (window.variants && window.variants.diceChessEnabled) {
       });
     }
 
-    document.getElementById('backToModeFromOfflineBtn').addEventListener('click', () => {
-      this.showStep('stepMode');
-    });
-
     // Variants toggles have no immediate side-effects.
     // They are securely read and locked in when startGame() is called.
     // Exception: Chess960 and Draft Mode can't be active together (a drafted
@@ -1775,6 +1807,64 @@ if (window.variants && window.variants.diceChessEnabled) {
     };
     wireMutualExclusion('chess960Toggle', 'draftModeToggle');
     wireMutualExclusion('chess960ToggleOffline', 'draftModeToggleOffline');
+  },
+
+  // --- KEYBOARD PLAY -----------------------------------------------------------
+  // Tab to the board, arrow keys move a cursor, Enter / Space picks up and places.
+  bindBoardKeyboard(el) {
+    let viaPointer = false;
+    el.addEventListener('pointerdown', () => { viaPointer = true; this.setKbdCursor(null); }, true);
+    window.addEventListener('pointerup', () => { viaPointer = false; });
+    el.addEventListener('focus', () => {
+      if (!viaPointer) this.setKbdCursor(this._kbdLast || { r: flipped ? 1 : 6, c: flipped ? 3 : 4 });
+    });
+    el.addEventListener('blur', () => this.setKbdCursor(null));
+    el.addEventListener('keydown', e => {
+      if (!this._kbd) return;   // focused with the mouse: arrows keep browsing the moves
+      const step = { ArrowUp: [-1, 0], ArrowDown: [1, 0], ArrowLeft: [0, -1], ArrowRight: [0, 1] }[e.key];
+      const { r, c } = this._kbd;
+      if (step) {
+        const s = flipped ? -1 : 1;
+        const nr = r + step[0] * s, nc = c + step[1] * s;
+        if (nr >= 0 && nr < 8 && nc >= 0 && nc < 8) this.setKbdCursor({ r: nr, c: nc }, true);
+      } else if (e.key === 'Enter' || e.key === ' ') {
+        this.activateSquare(r, c);
+      } else return;
+      e.preventDefault();
+      e.stopPropagation();
+    });
+  },
+
+  setKbdCursor(pos, announce) {
+    this._kbd = pos;
+    if (pos) this._kbdLast = pos;
+    const el = document.getElementById('boardEl');
+    el.querySelectorAll('.sq[data-kbd]').forEach(s => delete s.dataset.kbd);
+    if (!pos) return;
+    const sq = el.querySelector(`.sq[data-r="${pos.r}"][data-c="${pos.c}"]`);
+    if (!sq) return;
+    sq.dataset.kbd = '';
+    if (!announce) return;
+    // Described from what is drawn, so nothing hidden by fog or a secret draft is read out
+    const names = { K: 'king', Q: 'queen', R: 'rook', B: 'bishop', N: 'knight', P: 'pawn' };
+    const p = sq.querySelector('.piece:not(.piece-ghost)')?.dataset.p;
+    const what = sq.classList.contains('fog') ? 'hidden'
+      : p ? `${p[0] === 'w' ? 'white' : 'black'} ${[...p.slice(1)].map(t => names[t]).join(' and ')}` : 'empty';
+    const canMove = sq.classList.contains('mhint') || sq.classList.contains('chint') ? ', can move here' : '';
+    window.ui.announce(`${FILES[pos.c]}${8 - pos.r}, ${what}${canMove}`);
+  },
+
+  activateSquare(r, c) {
+    if (window.pendingPowerSelection) return;
+    if (this.gameState === 'playing' && multi.active && turn !== multi.myColor && !window.variants.isDraftActive) return;
+    if (window.variants.diceChessEnabled && (over || this.isReviewMode)) return;
+    const isEditMode = (this.gameState !== 'playing' || over) && !multi.active && this.editorTool === 'edit';
+    const isAnalysis = (this.gameState !== 'playing' || over) && !multi.active;
+    const special = isEditMode || window.variants.isDraftActive || (viewIndex !== moveHistory.length && !isAnalysis);
+    if (!special && board[r][c]?.color === turn) { this.clickSq(r, c); return; }
+    const sq = boardEl.querySelector(`.sq[data-r="${r}"][data-c="${c}"]`);
+    const b = sq.getBoundingClientRect();
+    this.onPointerDown({ clientX: b.left + b.width / 2, clientY: b.top + b.height / 2 });
   },
 
   onPointerDown(e) {
@@ -2353,7 +2443,7 @@ if (window.variants && window.variants.diceChessEnabled) {
         throw new Error('Unable to determine your player identity.');
       }
       
-      const confirmRestore = confirm("Active multiplayer session detected. Reconnect and resume game?");
+      const confirmRestore = await window.ui.confirm('You were in an online game. Reconnect and keep playing?', { title: 'Resume your game?', ok: 'Resume', cancel: 'Leave it' });
       if (!confirmRestore) {
         this.clearSessionState();
         return;
@@ -3125,10 +3215,7 @@ if (window.variants.handAndBrainEnabled && !window.variants.draftEnabled) {
     listEl.replaceChildren();
 
     const loading = document.createElement('div');
-    loading.style.color = 'var(--dim)';
-    loading.style.textAlign = 'center';
-    loading.style.fontSize = '0.8rem';
-    loading.style.padding = '20px';
+    loading.className = 'empty-state';
     loading.textContent = 'Loading game history...';
     listEl.appendChild(loading);
 
@@ -3138,11 +3225,8 @@ if (window.variants.handAndBrainEnabled && !window.variants.draftEnabled) {
 
       if (games.length === 0) {
         const emptyEl = document.createElement('div');
-        emptyEl.style.color = 'var(--dim)';
-        emptyEl.style.fontSize = '0.8rem';
-        emptyEl.style.textAlign = 'center';
-        emptyEl.style.padding = '20px';
-        emptyEl.textContent = 'No games played yet.';
+        emptyEl.className = 'empty-state';
+        emptyEl.textContent = 'No games yet. Finished games show up here.';
         listEl.appendChild(emptyEl);
         return;
       }
@@ -3179,56 +3263,41 @@ if (window.variants.handAndBrainEnabled && !window.variants.draftEnabled) {
         }
 
         const item = document.createElement('div');
-        item.style.cssText = 'background:var(--panel2); border:1px solid var(--border); border-radius:6px; padding:10px; display:flex; flex-direction:column; gap:6px;';
+        item.className = 'game-item';
 
         const headerRow = document.createElement('div');
-        headerRow.style.display = 'flex';
-        headerRow.style.justifyContent = 'space-between';
-        headerRow.style.alignItems = 'center';
+        headerRow.className = 'game-item-row';
 
         const opponentContainer = document.createElement('div');
-        opponentContainer.style.display = 'flex';
-        opponentContainer.style.alignItems = 'center';
-        opponentContainer.style.gap = '6px';
+        opponentContainer.className = 'game-item-who';
 
         const circle = document.createElement('span');
-        circle.style.cssText = `display:inline-block; width:8px; height:8px; border-radius:50%; background:${circleColor}; flex-shrink:0;`;
+        circle.className = 'game-item-dot';
+        circle.style.background = circleColor;
 
         const title = document.createElement('span');
-        title.style.fontWeight = 'bold';
-        title.style.color = 'var(--text)';
-        title.style.fontSize = '0.85rem';
+        title.className = 'game-item-title';
         title.textContent = opponentLabel;
 
         opponentContainer.appendChild(circle);
         opponentContainer.appendChild(title);
 
         const time = document.createElement('span');
-        time.style.fontSize = '0.75rem';
-        time.style.color = 'var(--dim)';
+        time.className = 'game-item-time';
         time.textContent = timeStr;
 
         headerRow.appendChild(opponentContainer);
         headerRow.appendChild(time);
 
         const resultLine = document.createElement('div');
-        resultLine.style.fontSize = '0.78rem';
-        resultLine.style.color = circleColor;
-        resultLine.style.fontWeight = '600';
+        resultLine.className = 'game-item-result';
         resultLine.textContent = resultText;
 
         const footerRow = document.createElement('div');
-        footerRow.style.display = 'flex';
-        footerRow.style.justifyContent = 'space-between';
-        footerRow.style.alignItems = 'center';
-        footerRow.style.marginTop = '2px';
+        footerRow.className = 'game-item-row';
 
         const variantsTag = document.createElement('span');
-        variantsTag.style.fontSize = '0.7rem';
-        variantsTag.style.color = 'var(--gold)';
-        variantsTag.style.border = '1px solid var(--gold)';
-        variantsTag.style.borderRadius = '4px';
-        variantsTag.style.padding = '1px 4px';
+        variantsTag.className = 'challenge-variant-chip';
         variantsTag.textContent = g.variant || 'Standard';
 
         const buttonGroup = document.createElement('div');
@@ -3271,7 +3340,7 @@ if (window.variants.handAndBrainEnabled && !window.variants.draftEnabled) {
         const deleteBtn = makeIconBtn(deleteIcon, 'Delete from history', 'danger');
         deleteBtn.addEventListener('click', async (e) => {
           e.stopPropagation();
-          if (confirm('Delete this game from history?')) {
+          if (await window.ui.confirm('It is removed from this device for good.', { title: 'Delete this game?', ok: 'Delete', danger: true })) {
             await window.historyStorage.deleteGame(g.id);
             this.loadGameHistory();
           }
@@ -3292,10 +3361,7 @@ if (window.variants.handAndBrainEnabled && !window.variants.draftEnabled) {
     } catch (err) {
       listEl.replaceChildren();
       const errorMsg = document.createElement('div');
-      errorMsg.style.color = 'var(--danger-hover)';
-      errorMsg.style.textAlign = 'center';
-      errorMsg.style.fontSize = '0.8rem';
-      errorMsg.style.padding = '20px';
+      errorMsg.className = 'empty-state';
       errorMsg.textContent = `Failed to load: ${err.message}`;
       listEl.appendChild(errorMsg);
     }
@@ -3393,10 +3459,14 @@ if (window.variants.handAndBrainEnabled && !window.variants.draftEnabled) {
     }
   },
 
-  resignGame() {
+  async resignGame() {
     if (this.gameState !== 'playing' || over) return;
+    const asked = moveHistory.length < 2
+      ? await window.ui.confirm('No result will be recorded.', { title: 'Abort the game?', ok: 'Abort', danger: true })
+      : await window.ui.confirm('Your opponent will be given the win.', { title: 'Resign this game?', ok: 'Resign', danger: true });
+    // The game keeps running behind the dialog, so check it again
+    if (!asked || this.gameState !== 'playing' || over) return;
     const isAbort = moveHistory.length < 2;
-    if (!confirm(isAbort ? 'Abort the game?' : 'Are you sure you want to resign?')) return;
 
     over = true;
 	if (window.timer) window.timer.stop();
@@ -3413,8 +3483,8 @@ if (window.variants.handAndBrainEnabled && !window.variants.draftEnabled) {
       if (multi.active && multi.peerId) {
         myName = multi.peerId.charAt(0).toUpperCase() + multi.peerId.slice(1);
       }
-      document.getElementById('resultTitle').textContent = 'Opponent wins!';
-      document.getElementById('resultSub').textContent = myName + ' Resigned';
+      document.getElementById('resultTitle').textContent = multi.active ? 'Opponent wins!' : `${isWhite ? 'Black' : 'White'} wins!`;
+      document.getElementById('resultSub').textContent = myName + ' resigned';
       if (multi.active) {
         multi.sendSignal('resign');
         multi.saveGameResult(myName + ' Resigned');
@@ -3428,14 +3498,14 @@ if (window.variants.handAndBrainEnabled && !window.variants.draftEnabled) {
     this.renderAll();
   },
 
-  offerDraw() {
+  async offerDraw() {
     if (this.gameState !== 'playing' || over) return;
     if (multi.active) {
-      if (confirm('Offer a draw to opponent?')) {
+      if (await window.ui.confirm('Your opponent can accept or decline.', { title: 'Offer a draw?', ok: 'Offer draw' }) && multi.active && !over) {
         multi.sendSignal('propose-draw');
       }
     } else {
-      if (confirm('Agree to a draw?')) {
+      if (await window.ui.confirm('The game ends as a draw by agreement.', { title: 'Agree to a draw?', ok: 'Agree' }) && this.gameState === 'playing' && !over && !multi.active) {
         over = true;
 		if (window.timer) window.timer.stop();
         this.isReviewMode = true;
@@ -3691,6 +3761,7 @@ function showPromo(color, cb) {
   const row = document.getElementById('promoRow'); row.innerHTML = '';
   ['Q', 'R', 'B', 'N'].forEach(t => {
     const btn = document.createElement('button'); btn.className = 'pbtn';
+    btn.setAttribute('aria-label', { Q: 'Queen', R: 'Rook', B: 'Bishop', N: 'Knight' }[t]);
     btn.innerHTML = SVG[color + t];
     btn.onclick = () => {
       document.getElementById('promoOv').classList.remove('show');
