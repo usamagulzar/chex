@@ -100,11 +100,13 @@ window.timer = {
 },
 
   render() {
+    const LOW = 20000;
     const whiteClockElement = document.getElementById('clockW');
     const blackClockElement = document.getElementById('clockB');
     if (whiteClockElement) {
       whiteClockElement.textContent = this.format(this.whiteTime);
       whiteClockElement.style.display = this.enabled ? 'block' : 'none';
+      whiteClockElement.classList.toggle('clock-low', this.enabled && this.whiteTime < LOW);
       if (this.enabled && this.active && this.activeSide === 'w') {
         whiteClockElement.classList.add('clock-active');
       } else {
@@ -114,6 +116,7 @@ window.timer = {
     if (blackClockElement) {
       blackClockElement.textContent = this.format(this.blackTime);
       blackClockElement.style.display = this.enabled ? 'block' : 'none';
+      blackClockElement.classList.toggle('clock-low', this.enabled && this.blackTime < LOW);
       if (this.enabled && this.active && this.activeSide === 'b') {
         blackClockElement.classList.add('clock-active');
       } else {

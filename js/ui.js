@@ -2,6 +2,151 @@
 window.ui = {
   init() {
     this.setupMultiplayer();
+    this.setupDialogs();
+    this.setupSettings();
+    document.querySelectorAll('.p-avatar.w, .result-icon').forEach(el => { el.innerHTML = SVG.wK; });
+    document.querySelectorAll('.p-avatar.b').forEach(el => { el.innerHTML = SVG.bK; });
+    // Messages from the engine, variants and network code arrive through alert().
+    // Show them as toasts so they never freeze the clocks or block the board.
+    window.alert = (msg) => this.toast(String(msg));
+  },
+
+  announce(text) {
+    const el = document.getElementById('srAnnounce');
+    if (el) el.textContent = text;
+  },
+
+  toast(text) {
+    const stack = document.getElementById('toastStack');
+    if (!stack) return;
+    while (stack.children.length > 2) stack.firstChild.remove();
+    const t = document.createElement('div');
+    t.className = 'toast';
+    t.textContent = text;
+    stack.appendChild(t);
+    const close = () => { t.classList.add('out'); setTimeout(() => t.remove(), 200); };
+    t.addEventListener('click', close);
+    setTimeout(close, Math.min(8000, 2600 + text.length * 40));
+  },
+
+  // In-app replacement for window.confirm(). Resolves true or false.
+  confirm(text, { title = 'Are you sure?', ok = 'OK', cancel = 'Cancel', danger = false } = {}) {
+    const ov = document.getElementById('confirmOv');
+    if (this._confirmDone) this._confirmDone(false);
+    document.getElementById('confirmTitle').textContent = title;
+    document.getElementById('confirmText').textContent = text;
+    document.getElementById('confirmCancelBtn').textContent = cancel;
+    const okBtn = document.getElementById('confirmOkBtn');
+    okBtn.textContent = ok;
+    okBtn.className = 'btn ' + (danger ? 'danger-fill' : 'primary');
+    return new Promise(resolve => {
+      this._confirmDone = (value) => {
+        this._confirmDone = null;
+        ov.classList.remove('show');
+        resolve(value);
+      };
+      okBtn.onclick = () => this._confirmDone && this._confirmDone(true);
+      ov.classList.add('show');
+    });
+  },
+
+  // Focus moves into an opened dialog, stays there, and returns when it closes.
+  // Dialogs marked data-dismiss also close on Escape or a click outside.
+  setupDialogs() {
+    const dismiss = (ov) => {
+      if (ov.id === 'confirmOv') { if (this._confirmDone) this._confirmDone(false); return; }
+      ov.classList.remove('show');
+      if (ov.id === 'promoOv') { clearHints(); window.app.renderAll(); }
+    };
+    const focusables = (ov) => [...ov.querySelectorAll('button, input, select, textarea')].filter(el => !el.disabled && el.offsetParent);
+    const open = () => [...document.querySelectorAll('.overlay.show, .result-banner.show')].pop();
+
+    document.querySelectorAll('.overlay, .result-banner').forEach(ov => {
+      let wasOpen = false, before = null;
+      new MutationObserver(() => {
+        const isOpen = ov.classList.contains('show');
+        if (isOpen === wasOpen) return;
+        wasOpen = isOpen;
+        if (isOpen) {
+          before = document.activeElement;
+          const target = ov.querySelector('textarea') || ov.querySelector('.btn.primary:not(:disabled)') || focusables(ov)[0];
+          if (target) target.focus({ preventScroll: true });
+        } else if (before && before.isConnected) {
+          before.focus({ preventScroll: true });
+        }
+      }).observe(ov, { attributes: true, attributeFilter: ['class'] });
+      if (ov.hasAttribute('data-dismiss')) {
+        ov.addEventListener('pointerdown', e => { if (e.target === ov && ov.id !== 'confirmOv') dismiss(ov); });
+        ov.querySelectorAll('[data-close]').forEach(b => b.addEventListener('click', () => dismiss(ov)));
+      }
+    });
+
+    document.addEventListener('keydown', e => {
+      const ov = open();
+      if (!ov) return;
+      if (e.key === 'Escape' && ov.hasAttribute('data-dismiss')) {
+        e.stopPropagation();
+        dismiss(ov);
+      } else if (e.key === 'Tab') {
+        const f = focusables(ov);
+        if (!f.length) return;
+        const first = f[0], last = f[f.length - 1], cur = document.activeElement;
+        if (!ov.contains(cur)) { e.preventDefault(); first.focus(); }
+        else if (e.shiftKey && cur === first) { e.preventDefault(); last.focus(); }
+        else if (!e.shiftKey && cur === last) { e.preventDefault(); first.focus(); }
+      }
+    }, true);
+  },
+
+  setupSettings() {
+    const store = {
+      get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } },
+      set(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
+    };
+    const openBtn = document.getElementById('openSettingsBtn');
+    if (openBtn) openBtn.addEventListener('click', () => document.getElementById('settingsOv').classList.add('show'));
+
+    // Remember the switches between visits
+    ['soundToggleBtn', 'showHintsToggle', 'showBestMoveToggle', 'showEvalBarToggle'].forEach(id => {
+      const el = document.getElementById(id);
+      if (!el) return;
+      if (store.get('chex_' + id) === '0') {
+        el.checked = false;
+        if (id === 'soundToggleBtn' && window.audio) window.audio.enabled = false;
+      }
+      el.addEventListener('change', () => store.set('chex_' + id, el.checked ? '1' : '0'));
+    });
+
+    // Board colours. With nothing chosen, the board follows the accent colour.
+    const root = document.documentElement;
+    const swatches = [...document.querySelectorAll('.board-swatch')];
+    const sync = () => {
+      const pink = (root.getAttribute('data-theme') || '').endsWith('pink');
+      const cur = root.getAttribute('data-board') || (pink ? 'rose' : 'blue');
+      swatches.forEach(b => {
+        const on = b.dataset.board === cur;
+        b.setAttribute('aria-checked', String(on));
+        b.tabIndex = on ? 0 : -1;
+      });
+    };
+    const pick = (b) => {
+      root.setAttribute('data-board', b.dataset.board);
+      store.set('chexBoardTheme', b.dataset.board);
+      sync();
+    };
+    swatches.forEach((b, i) => {
+      b.addEventListener('click', () => pick(b));
+      b.addEventListener('keydown', e => {
+        const d = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key];
+        if (!d) return;
+        e.preventDefault();
+        const next = swatches[(i + d + swatches.length) % swatches.length];
+        pick(next);
+        next.focus();
+      });
+    });
+    new MutationObserver(sync).observe(root, { attributes: true, attributeFilter: ['data-theme'] });
+    sync();
   },
 
   showStep(id) {
@@ -19,6 +164,16 @@ window.ui = {
       }
     }
     
+    const tabs = { stepMode: 'modeTabOnlineBtn', stepOfflineVariants: 'modeOfflineBtn', stepGameHistory: 'showGameHistoryBtn' };
+    Object.entries(tabs).forEach(([step, btnId]) => {
+      const btn = document.getElementById(btnId);
+      if (!btn) return;
+      btn.classList.toggle('active', step === id);
+      btn.setAttribute('aria-selected', String(step === id));
+    });
+    const tabBar = document.getElementById('modeTabBar');
+    if (tabBar) tabBar.style.display = tabs[id] ? '' : 'none';
+
     if (id === 'stepOfflineVariants') {
       this.syncStartFromPosBtn();
     }
@@ -131,11 +286,9 @@ window.ui = {
       }
     });
 
-    bindBtn('backToModeFromHistoryBtn', () => {
+    bindBtn('modeTabOnlineBtn', () => {
       this.showStep('stepMode');
     });
-
-
 
     // -- Auth Bindings --------------------------------------------------------
     bindBtn('googleSignInBtn', () => {
@@ -164,13 +317,6 @@ window.ui = {
     });
 
     // -- Lobby Events ---------------------------------------------------------
-
-    const backOfflineBtn = document.getElementById('backToModeFromOfflineBtn');
-    if (backOfflineBtn) {
-      backOfflineBtn.addEventListener('click', () => {
-        this.showStep('stepMode');
-      });
-    }
 
     // Audio Settings setup
     const soundToggle = document.getElementById('soundToggleBtn');
