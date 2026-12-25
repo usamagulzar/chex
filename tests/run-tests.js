@@ -141,5 +141,43 @@ console.log('Online sync move count');
   check('compact numbers and comments', countPgnMoves('1.e4 {d:P,N} e5 2.Nf3 1-0'), 3);
 }
 
+// --- Computer opponents ---
+console.log('Computer opponents');
+{
+  const { BOTS, BOT_LINES, weakLevel, pickWeakMove } = require('../js/bots.js');
+  check('bots go from weakest to strongest', BOTS.every((b, i) => !i || b.elo > BOTS[i - 1].elo), true);
+  check('weak levels get steadier as the rating rises', [250, 500, 700, 900, 1100, 1300].every((e, i, a) => !i || weakLevel(e).noise <= weakLevel(a[i - 1]).noise), true);
+  // Play every opening line through the real move generator
+  const ctx = sandbox();
+  run(ctx, `function playLine(line) {
+    initBoard(INIT_FEN);
+    let b = realBoard, t = 'w', ep = null;
+    const all = { wK: true, wQ: true, bK: true, bQ: true };
+    for (const uci of line.split(' ')) {
+      const m = allLegalMoves(t, b, ep, all, true)
+        .find(x => squareToAlg(x.from.r, x.from.c) + squareToAlg(x.to.r, x.to.c) === uci);
+      if (!m) return uci;
+      b = applyMv(b, m.from, m.to, m.flags, null);
+      ep = m.flags.dp ? { r: (m.from.r + m.to.r) / 2, c: m.from.c } : null;
+      t = t === 'w' ? 'b' : 'w';
+    }
+    return null;
+  }`);
+  const illegal = Object.entries(BOT_LINES).filter(([, line]) => run(ctx, `playLine(${JSON.stringify(line)})`)).map(([name]) => name);
+  check('every opening line is legal', illegal, []);
+  const moves = [{ uci: 'a2a3', cp: -900, piece: 'P' }, { uci: 'd1h5', cp: 2990, piece: 'Q' }];
+  let best = 0;
+  for (let i = 0; i < 200; i++) if (pickWeakMove(moves, 1300, null) === 'd1h5') best++;
+  check('a 1300 bot nearly always takes a winning move', best > 180, true);
+}
+
+// --- Opening names ---
+console.log('Opening names');
+{
+  const names = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'data', 'openings.json'), 'utf8'));
+  const { positionKey } = require('../js/openings.js');
+  check('Italian Game is recognised', names[positionKey('r1bqkbnr/pppp1ppp/2n5/4p3/2B1P3/5N2/PPPP1PPP/RNBQK2R b KQkq - 3 3')], 'C50 Italian Game');
+}
+
 console.log(`\n${passes} passed, ${failures} failed`);
 process.exit(failures ? 1 : 0);

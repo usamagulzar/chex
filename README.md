@@ -58,7 +58,10 @@ There is no build step, no bundler, and no framework. The entire client ships as
 |---|---|
 | **Core Gameplay** | Full legal‑move chess engine (castling, en passant, promotion, check/checkmate/stalemate, threefold repetition, 50‑move rule, insufficient material) |
 | **Offline Play** | Local pass‑and‑play on a single device, with a dedicated offline fallback page and full asset caching via a Service Worker |
+| **Play the Computer** | Twelve characters rated from 250 to full engine strength, each with its own style and openings, or any rating you set. Standard and Chess960 |
 | **Online Multiplayer** | Real‑time challenge → accept → play flow over Firebase, with move sync, resign/draw offers, disconnect handling, and reconnect grace periods |
+| **Invite Links** | Send a friend a link and the game starts when they open it; no username needed |
+| **Premoves & Openings** | Queue your reply during the opponent's turn, and see the name of the opening as you play |
 | **Analysis** | Post‑game and live evaluation using an embedded Stockfish 18 (Lite) WebAssembly engine — evaluation bar, best‑move suggestions, move classification |
 | **Game History** | Full move list, PGN generation with variant tagging, and a review mode to step back through any completed or in‑progress game |
 | **Clocks & Timers** | Configurable time controls with per‑player clocks |

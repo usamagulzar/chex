@@ -103,6 +103,7 @@ window.multi = {
             this._seenChallengeIds.add(id);
 
             const data = change.doc.data();
+            if (this.isMyInvite(data)) { this.acceptInvited(id); return; }
             // Don't interrupt a game in progress with a challenge popup
             if (this.active && window.app && window.app.gameState === 'playing' && !over) return;
             const createdAtTime = data.createdAt ? data.createdAt.toDate().getTime() : Date.now();
@@ -129,6 +130,9 @@ window.multi = {
             // new challenge that reuses... it never reuses IDs, but keep the
             // set from growing unbounded over a long session.
             this._seenChallengeIds.delete(change.doc.id);
+            // The sender took it back
+            const shown = window.app && window.app.pendingChallenge;
+            if (shown && shown.challengeId === change.doc.id && !window.app.accepting) window.app.closeChallengePopup();
           }
         });
       }, (err) => {
@@ -142,7 +146,7 @@ window.multi = {
       });
   },
 
-  async sendChallenge(targetUser, variants, colorReq, clockConfig) {
+  async sendChallenge(targetUser, variants, colorReq, clockConfig, { waitMs = 30000, noAnswer = 'No answer to your challenge. They may be offline.' } = {}) {
     // Returns nothing when the challenge is out, or a message saying why it isn't
     if (!targetUser) return 'Please enter a username to challenge.';
     if (window.auth && typeof window.auth.ensureAnonymousAuth === 'function') {
@@ -194,7 +198,7 @@ window.multi = {
     this.lastSignalTimestamp = 0;
     
     let answered = false;
-    // Auto-expire challenge in 30 seconds
+    // Auto-expire an unanswered challenge
     if (this.challengeTimeout) clearTimeout(this.challengeTimeout);
     this.challengeTimeout = setTimeout(() => {
       challengeRef.get().then(doc => {
@@ -205,11 +209,11 @@ window.multi = {
           challengeRef.delete().catch(()=>{});
           this.gameId = null;
           if (window.app && window.app.onChallengeDeclined) {
-            window.app.onChallengeDeclined('No answer to your challenge. They may be offline.');
+            window.app.onChallengeDeclined(noAnswer);
           }
         }
       });
-    }, 30000);
+    }, waitMs);
     
     const onAnswer = (doc) => {
       if (answered || !doc.exists || this.gameId !== challengeId) return;
@@ -306,6 +310,78 @@ window.multi = {
       this.unsubActiveChallenge();
       challengeRef.delete().catch(()=>{});
     };
+  },
+
+  // The Cancel button: also stops a challenge that is still being sent
+  cancelChallenge() {
+    this._challengeSeq = (this._challengeSeq || 0) + 1;
+    this.cancelPendingChallenge();
+    this.gameId = null;
+  },
+
+  // --- Invite links ---
+  // An invite is a challenge addressed to nobody ("inv_..."). Whoever opens the link reads
+  // it and sends the host an ordinary challenge that carries the invite's id, which the
+  // host's page accepts by itself. So it needs no extra security rules.
+  invite: null,   // { id, url, summary } while the host waits
+
+  async createInvite(variants, colorReq, clockConfig, summary) {
+    this.cancelInvite();
+    await window.auth.ensureAnonymousAuth();
+    const uid = window.auth.googleUID || (auth.currentUser && auth.currentUser.uid);
+    if (!uid) throw new Error('not signed in');
+    const code = [...crypto.getRandomValues(new Uint8Array(12))].map(b => 'abcdefghijklmnopqrstuvwxyz012345'[b % 32]).join('');
+    const ref = db.collection('challenges').doc();
+    await ref.set({
+      sender: this.peerId, senderUid: uid, target: 'inv_' + code, targetUid: null,
+      status: 'pending', variants, colorReq, clockConfig,
+      createdAt: firebase.firestore.FieldValue.serverTimestamp()
+    });
+    const url = `${location.origin}${location.pathname}?invite=${ref.id}`;
+    this.watchInvite({ id: ref.id, url, summary });
+    return this.invite;
+  },
+
+  watchInvite(invite) {
+    this.invite = invite;
+    sessionStorage.setItem('chex_invite', JSON.stringify(invite));   // survives a refresh
+    clearInterval(this._invitePoll);
+    // Same safety net as for challenges: a live listener can go quiet, a query can't
+    this._invitePoll = setInterval(() => {
+      if (!this.invite || document.hidden) return;
+      db.collection('challenges').where('variants.inviteId', '==', this.invite.id).get({ source: 'server' })
+        .then(snap => {
+          const d = snap.docs.find(x => x.data().status === 'pending' && this.isMyInvite(x.data()));
+          if (d) this.acceptInvited(d.id);
+        }).catch(() => {});
+    }, 4000);
+  },
+
+  isMyInvite(data) {
+    return !!this.invite && !!data.variants && data.variants.inviteId === this.invite.id && data.target === this.peerId;
+  },
+
+  async acceptInvited(challengeId) {
+    if (this._acceptingInvite) return;
+    this._acceptingInvite = true;
+    const ok = await this.acceptChallenge(challengeId);
+    this._acceptingInvite = false;
+    if (ok === true) this.cancelInvite();
+  },
+
+  cancelInvite() {
+    const invite = this.invite;
+    this.invite = null;
+    clearInterval(this._invitePoll);
+    sessionStorage.removeItem('chex_invite');
+    if (invite) db.collection('challenges').doc(invite.id).delete().catch(() => {});
+  },
+
+  // For the friend: the invite behind a link, or null if it is used up or taken back
+  async readInvite(id) {
+    const doc = await db.collection('challenges').doc(id).get();
+    const d = doc.exists && doc.data();
+    return d && d.status === 'pending' && d.target.startsWith('inv_') ? d : null;
   },
 
   // Withdraws my challenge if it is still unanswered (set by sendChallenge)

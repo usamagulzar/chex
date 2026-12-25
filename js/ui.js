@@ -4,8 +4,7 @@ window.ui = {
     this.setupMultiplayer();
     this.setupDialogs();
     this.setupSettings();
-    document.querySelectorAll('.p-avatar.w, .result-icon').forEach(el => { el.innerHTML = SVG.wK; });
-    document.querySelectorAll('.p-avatar.b').forEach(el => { el.innerHTML = SVG.bK; });
+    document.querySelectorAll('.result-icon').forEach(el => { el.innerHTML = SVG.wK; });
     // Messages from the engine, variants and network code arrive through alert().
     // Show them as toasts so they never freeze the clocks or block the board.
     window.alert = (msg) => this.toast(String(msg));
@@ -107,7 +106,7 @@ window.ui = {
     if (openBtn) openBtn.addEventListener('click', () => document.getElementById('settingsOv').classList.add('show'));
 
     // Remember the switches between visits
-    ['soundToggleBtn', 'showHintsToggle', 'showBestMoveToggle', 'showEvalBarToggle'].forEach(id => {
+    ['soundToggleBtn', 'showHintsToggle', 'premoveToggle', 'showBestMoveToggle', 'showEvalBarToggle'].forEach(id => {
       const el = document.getElementById(id);
       if (!el) return;
       if (store.get('chex_' + id) === '0') {
@@ -150,7 +149,7 @@ window.ui = {
   },
 
   showStep(id) {
-    ['stepMode','stepOnlineMode','stepJoin','stepHostWait','stepOnlineLobby','stepOfflineVariants','stepWaitHost','stepGameHistory']
+    ['stepMode','stepOnlineMode','stepJoin','stepHostWait','stepOnlineLobby','stepOfflineVariants','stepWaitHost','stepGameHistory','stepComputer','stepChallengeWait']
       .forEach(s => {
         const el = document.getElementById(s);
         if (el) el.style.display = s === id ? 'block' : 'none';
@@ -164,7 +163,7 @@ window.ui = {
       }
     }
     
-    const tabs = { stepMode: 'modeTabOnlineBtn', stepOfflineVariants: 'modeOfflineBtn', stepGameHistory: 'showGameHistoryBtn' };
+    const tabs = { stepMode: 'modeTabOnlineBtn', stepOfflineVariants: 'modeOfflineBtn', stepComputer: 'modeTabComputerBtn', stepGameHistory: 'showGameHistoryBtn' };
     Object.entries(tabs).forEach(([step, btnId]) => {
       const btn = document.getElementById(btnId);
       if (!btn) return;
@@ -286,6 +285,10 @@ window.ui = {
       }
     });
 
+    bindBtn('modeTabComputerBtn', () => {
+      this.showStep('stepComputer');
+    });
+
     bindBtn('modeTabOnlineBtn', () => {
       this.showStep('stepMode');
     });
@@ -404,6 +407,7 @@ window.ui = {
 
     setupTCGrid('tcGridOffline', 'clockSelectOffline');
     setupTCGrid('tcGridLobby', 'clockSelectLobby');
+    setupTCGrid('tcGridBot', 'clockSelectBot');
 
     const copyCodeBtn = document.getElementById('copyCodeBtn');
     if (copyCodeBtn) {
@@ -432,6 +436,22 @@ window.ui = {
 
     bindBtn('sendChallengeBtn', () => {
       window.app.sendChallenge();
+    });
+
+    bindBtn('inviteLinkBtn', () => {
+      window.app.openChallengeSetup('invite');
+    });
+
+    bindBtn('cancelWaitBtn', () => {
+      window.app.cancelWaiting();
+    });
+
+    bindBtn('copyInviteBtn', () => {
+      window.app.copyInvite();
+    });
+
+    bindBtn('shareInviteBtn', () => {
+      window.app.shareInvite();
     });
 
     bindBtn('confirmChallengeSetupBtn', () => {
