@@ -170,21 +170,13 @@ window.ui = {
     });
   },
 
-  // What a variant does, next to the heading: the one pointed at, or the last one switched on
+  // What the variant under the mouse does, next to the heading. The rules below tell the rest
   setupVariantHints() {
     document.querySelectorAll('.variant-grid').forEach(grid => {
       const hint = grid.querySelector('.variant-hint');
-      let last = null;
       const show = tile => { hint.textContent = tile ? tile.dataset.hint : ''; };
-      grid.addEventListener('change', e => {
-        const tile = e.target.closest('.variant-tile');
-        if (!tile) return;
-        if (e.target.checked) last = tile;
-        if (!last?.querySelector('input').checked) last = [...grid.querySelectorAll('.variant-tile')].find(t => t.querySelector('input').checked);
-        show(last);
-      });
-      grid.addEventListener('pointerover', e => { if (e.pointerType === 'mouse') show(e.target.closest('.variant-tile') || last); });
-      grid.addEventListener('pointerleave', () => show(last));
+      grid.addEventListener('pointerover', e => { if (e.pointerType === 'mouse') show(e.target.closest('.variant-tile')); });
+      grid.addEventListener('pointerleave', () => show(null));
     });
   },
 

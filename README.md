@@ -59,7 +59,7 @@ There is no build step, no bundler, and no framework. The entire client ships as
 |---|---|
 | **Core Gameplay** | Full legal‑move chess engine (castling, en passant, promotion, check/checkmate/stalemate, threefold repetition, 50‑move rule, insufficient material) |
 | **Offline Play** | Local pass‑and‑play on a single device, with a dedicated offline fallback page and full asset caching via a Service Worker |
-| **Play the Computer** | Twelve characters rated from 250 to full engine strength, each with its own style and openings, or any rating you set. Standard and Chess960 |
+| **Play the AI** | Twelve characters rated from 250 to full engine strength, each with its own style and openings, or any rating you set. Standard and Chess960 |
 | **Online Multiplayer** | Real‑time challenge → accept → play flow. A server on Cloudflare checks every move and keeps the clocks, with resign/draw offers, disconnect handling, and reconnect grace periods |
 | **Invite Links** | Send a friend a link and the game starts when they open it; no username needed |
 | **Premoves & Openings** | Queue your reply during the opponent's turn, and see the name of the opening as you play |
@@ -97,7 +97,7 @@ A luck‑infused variant where the pieces you're allowed to move each turn are c
 
 **Rules:**
 - At the start of every turn, the active player "rolls" and is restricted to moving only the piece types shown by the roll.
-- If a player has three or fewer distinct movable piece types (or only two or fewer pieces remain on the board), **all** of their movable types become available — this prevents the variant from producing unwinnable, move‑less positions in the endgame.
+- If a player has two or fewer distinct movable piece types (or only two or fewer pieces left), **all** of their movable types become available — this prevents the variant from producing unwinnable, move‑less positions in the endgame.
 - Otherwise, exactly **two** piece types are randomly selected from the set of types that currently have at least one legal move.
 - The king can only be moved (including castling) when it is one of the rolled types.
 - If a player is in check, the roll still restricts *which pieces* may move — but only moves that resolve check remain legal, per standard rules.

@@ -95,14 +95,14 @@ const BOTS = [
     face: { bg: '#f2b49a', skin: '#d99a6c', hair: '#4a2c1a', cut: 'short', top: '#2f6b52', extra: 'beard' } },
   { id: 'ayesha', name: 'Ayesha', elo: 900, style: 'knights', about: 'Loves her knights. Watch for forks.', lines: ['italian', 'scotch'],
     face: { bg: '#b9c6f5', skin: '#c98d62', hair: '#34508f', cut: 'scarf', top: '#34508f' } },
-  { id: 'hamza', name: 'Hamza', elo: 1100, style: 'attacker', about: 'Checks first, thinks later.', lines: ['viennaGambit', 'kingsGambit'],
-    face: { bg: '#f7a8a0', skin: '#a86f48', hair: '#1d1715', cut: 'curls', top: '#f0c14b' } },
-  { id: 'hina', name: 'Hina', elo: 1300, style: 'defender', about: 'Castles early and waits for your mistake.', lines: ['london', 'caroKann'],
-    face: { bg: '#cfe3a8', skin: '#e6b68f', hair: '#241d22', cut: 'bob', top: '#7d5ba6', extra: 'glasses' } },
+  { id: 'talha', name: 'Talha', elo: 1100, style: 'attacker', about: 'Checks first, thinks later.', lines: ['viennaGambit', 'kingsGambit'],
+    face: { bg: '#a99cf0', skin: '#dba47c', hair: '#1c1716', cut: 'swept', top: '#25262d', wear: 'coat', extra: ['trimmedBeard', 'squareGlasses'] } },
+  { id: 'faizan', name: 'Faizan', elo: 1300, style: 'defender', about: 'Castles early and waits for your mistake.', lines: ['london', 'caroKann'],
+    face: { bg: '#cfe6ea', skin: '#e4b08a', hair: '#2a1d19', cut: 'fringe', top: '#7c2436', wear: 'blazer', extra: 'thinMoustache' } },
   { id: 'zain', name: 'Zain', elo: 1500, about: 'Gives up a pawn for an attack.', lines: ['kingsGambit', 'viennaGambit', 'dragon', 'dutch'],
     face: { bg: '#ffc48c', skin: '#c68a5e', hair: '#231a16', cut: 'tuft', top: '#b13b3b', extra: 'stubble' } },
-  { id: 'noor', name: 'Noor', elo: 1800, about: 'London System, every single game.', lines: ['london', 'londonIndian', 'caroKann', 'slav'],
-    face: { bg: '#a8d5ec', skin: '#dba67c', hair: '#2a1c18', cut: 'braids', top: '#2d5876' } },
+  { id: 'affan', name: 'Affan', elo: 1800, about: 'London System, every single game.', lines: ['london', 'londonIndian', 'caroKann', 'slav'],
+    face: { bg: '#f3d3a2', skin: '#bd8157', hair: '#1b1514', cut: 'quiff', top: '#3f9fb0', wear: 'turtleneck', extra: ['thinMoustache', 'chin'] } },
   { id: 'qasim', name: 'Qasim', elo: 2100, about: 'Sharp Sicilians and no fear.', lines: ['openSicilian', 'dragon', 'kingsIndian', 'spanish'],
     face: { bg: '#d6bdf0', skin: '#b57a50', hair: '#1f1a19', cut: 'short', top: '#24324f', extra: 'beard' } },
   { id: 'sana', name: 'Sana', elo: 2400, about: 'Squeezes tiny advantages for hours.', lines: ['catalan', 'nimzo', 'english', 'petrov'],
@@ -121,7 +121,7 @@ const customBot = elo => ({
 const botRating = bot => (bot.max ? `${bot.elo}+` : String(bot.elo));
 
 // --- Portraits ----------------------------------------------------------------
-function botPortrait({ bg, skin, hair, cut, top, extra, robot }) {
+function botPortrait({ bg, skin, hair, cut, top, wear, extra, robot }) {
   const svg = body => `<svg viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" fill="${bg}"/>${body}</svg>`;
   const ink = '#2a2024';
   if (robot) {
@@ -151,17 +151,31 @@ function botPortrait({ bg, skin, hair, cut, top, extra, robot }) {
     ponytail: `<path d="M17 29c-1-12 6-18 15-18s16 6 15 18c-3-4-5-8-6-11-8 3-15 2-19 1-1 4-3 7-5 10z" fill="${hair}"/>`,
     curls: `<path d="M18 27c0-9 6-13 14-13s14 4 14 13c-4-4-9-6-14-6s-10 2-14 6z" fill="${hair}"/>`,
     scarf: `<path d="M17 32c0-12 6-18 15-18s15 6 15 18c-1-7-7-11-15-11s-14 4-15 11z" fill="${hair}"/><path d="M18 40c3 8 8 11 14 11s11-3 14-11c2 6 3 9 3 13H15c0-4 1-7 3-13z" fill="${hair}"/>`,
+    swept: `<path d="M17 30c-3-13 4-21 14-21 5-1 9 0 12 3 5 3 6 10 4 18-2-3-3-6-3-9-5 1-9-1-12-4-3 4-7 5-11 6-2 2-3 4-4 7z" fill="${hair}"/><path d="M24 15c3-2 7-3 10-2M33 12c4 0 7 2 9 5" stroke="#4a403d" stroke-width="1.200" stroke-linecap="round" fill="none"/>`,
+    fringe: `<path d="M17.500 29c-2-12 4-18 14-18 11 0 17 6 15 18-1.500-2-2.500-5-3-8-6 1-10-1-13-3-3 3-6 4-9 5-2 1-3 3-4 6z" fill="${hair}"/><path d="M30 18c2-3 5-4 9-4" stroke="#574239" stroke-width="1.200" stroke-linecap="round" fill="none"/>`,
+    quiff: `<path d="M17.500 28c-2-9 0-14 5-16 2-3 7-5 13-4 7 0 12 6 11 20-2-2-3-5-3.500-8-7-2-15-2-22 0-1 3-2 6-3.500 8z" fill="${hair}"/><path d="M25 15c3-3 6-3.500 9-3M35 11.500c3 .5 5 2 6.500 4" stroke="#453a36" stroke-width="1.200" stroke-linecap="round" fill="none"/>`,
     bald: `<path d="M17 31c-1-4-1-7 1-10 1 4 1 7 1 10zM47 31c1-4 1-7-1-10-1 4-1 7-1 10z" fill="${hair}"/>`
   }[cut] || '';
-  const more = {
+  // Over the neck, under the chin
+  const outfit = {
+    coat: `<path d="M22 48l10 10 10-10 6 3-8 13H24l-8-13z" fill="#17181d"/><path d="M26 50l6 7 6-7v14H26z" fill="#3a3c46"/><path d="M32 58v6" stroke="#17181d" stroke-width="1.4"/>`,
+    blazer: `<path d="M25 48l7 6 7-6 3 3-10 15-10-15z" fill="#fff"/><path d="M30 54h4l2 12h-8z" fill="#5b6b86"/><path d="M29.300 60l5-2.500M29 64l6-3" stroke="#d9dfe8" stroke-width="1.300"/><path d="M24 49l-7 3 10 14h3zM40 49l7 3-10 14h-3z" fill="#5f1828"/>`,
+    turtleneck: `<path d="M23 45c5 3 13 3 18 0l1 8c-5 4-15 4-20 0z" fill="#4fb3c4"/><path d="M26.500 47v6M30.200 48v6.500M33.800 48v6.500M37.500 47v6M20 57l3 7M44 57l-3 7M32 58v6" stroke="#2f8191" stroke-width="1.300" stroke-linecap="round"/>`
+  }[wear] || '';
+  const extras = {
     freckles: '<g fill="#c98a5f"><circle cx="23" cy="36" r="1"/><circle cx="26" cy="37.5" r="1"/><circle cx="38" cy="37.5" r="1"/><circle cx="41" cy="36" r="1"/></g>',
     beard: `<path d="M18 32c0 13 6 19 14 19s14-6 14-19c-2 4-4 5-6 5-3-2-13-2-16 0-2 0-4-1-6-5z" fill="${hair}"/><path d="M28 41.500c2 2 6 2 8 0" stroke="#f3e6dc" stroke-width="2" stroke-linecap="round" fill="none"/>`,
     stubble: `<path d="M19 36c1 9 6 14 13 14s12-5 13-14c-3 3-8 3-13 3s-10 0-13-3z" fill="${hair}" opacity=".28"/>`,
     moustache: `<path d="M23 40c3-4 7-3 9-1 2-2 6-3 9 1-3 1-7 1-9-1-2 2-6 2-9 1z" fill="${hair}"/>`,
+    trimmedBeard: `<path d="M18 31c0 12 6 18.500 14 18.500S46 43 46 31c-1 4-2 7-4.500 8.500-2-2-5.500-2.700-9.500-2.700s-7.500.7-9.500 2.700C20 38 19 35 18 31z" fill="${hair}" opacity=".82"/><path d="M28 41.500c2 1.600 6 1.600 8 0" stroke="#e9b79a" stroke-width="2" stroke-linecap="round" fill="none"/>`,
+    thinMoustache: `<path d="M25 39.300c2.500-2 5-2.300 7-1.300 2-1 4.500-.7 7 1.300-2.500.2-5 .5-7 .2-2 .3-4.500 0-7-.2z" fill="${hair}"/>`,
+    chin: `<path d="M29.500 46.300c1.500.8 3.500.8 5 0l-.8 1.600h-3.400z" fill="${hair}" opacity=".55"/><path d="M17.500 28.500c-3-1-3.500 5 .8 6.500M46.500 28.500c3-1 3.500 5-.8 6.500" fill="${skin}"/>`,
+    squareGlasses: `<g fill="none" stroke="${ink}" stroke-width="1.7"><rect x="19.800" y="26.800" width="10.700" height="8.200" rx="2.400"/><rect x="33.500" y="26.800" width="10.700" height="8.200" rx="2.400"/><path d="M30.500 29.800h3"/></g>`,
     glasses: `<g fill="none" stroke="${ink}" stroke-width="1.6"><circle cx="25.5" cy="31" r="5"/><circle cx="38.5" cy="31" r="5"/><path d="M30.5 31h3"/></g>`
-  }[extra] || '';
-  const mouth = extra === 'beard' ? '' : `<path d="M27 42c3 3 7 3 10 0" stroke="${ink}" stroke-width="2" stroke-linecap="round" fill="none"/>`;
-  return svg(`${back}<path d="M10 66c0-11 9-16 22-16s22 5 22 16z" fill="${top}"/><path d="M27 44h10v7c0 3-10 3-10 0z" fill="${skin}"/><path d="M27 47c3 2 7 2 10 0v2c-3 2-7 2-10 0z" fill="#000" opacity=".12"/>
+  };
+  const worn = [extra || []].flat(), more = worn.map(x => extras[x]).join('');
+  const mouth = worn.some(x => /beard$/i.test(x)) ? '' : `<path d="M27 42c3 3 7 3 10 0" stroke="${ink}" stroke-width="2" stroke-linecap="round" fill="none"/>`;
+  return svg(`${back}<path d="M10 66c0-11 9-16 22-16s22 5 22 16z" fill="${top}"/><path d="M27 44h10v7c0 3-10 3-10 0z" fill="${skin}"/><path d="M27 47c3 2 7 2 10 0v2c-3 2-7 2-10 0z" fill="#000" opacity=".12"/>${outfit}
     <path d="M18 27c0-9 6-13 14-13s14 4 14 13c0 13-6 21-14 21s-14-8-14-21z" fill="${skin}"/>
     <g fill="${ink}"><circle cx="25.5" cy="31" r="2"/><circle cx="38.5" cy="31" r="2"/></g>
     <path d="M22.5 26.500c2-1.5 4-1.5 6-.5M35.5 26c2-1 4-1 6 .5" stroke="${ink}" stroke-width="1.5" stroke-linecap="round" fill="none"/>

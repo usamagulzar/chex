@@ -99,7 +99,7 @@ textarea { scrollbar-width: thin; scrollbar-color: var(--panel3) transparent; }
 @property --fade-end { syntax: '<length>'; inherits: false; initial-value: 0px; }
 @keyframes fade-edges { 0% { --fade-top: 0px; --fade-end: 24px; } 8%, 92% { --fade-top: 24px; --fade-end: 24px; } 100% { --fade-top: 24px; --fade-end: 0px; } }
 @supports (animation-timeline: scroll()) {
-  .setup-step, .hist-body, .dlg-scroll {
+  .setup-step:not(:has(> .setup-actions)), .setup-step:has(> .setup-actions) > .status-body, .rules, .hist-body, .dlg-scroll {
     mask-image: linear-gradient(transparent, #000 var(--fade-top) calc(100% - var(--fade-end)), transparent);
     animation: fade-edges linear both; animation-timeline: scroll(self);
   }
@@ -175,8 +175,21 @@ fieldset { border: 0; min-width: 0; }
 .card { min-width: 0; }
 .left-panel > .card { flex-shrink: 0; }
 /* the tabs stay put; what is under them gives way (scripts show the card with display: block) */
-.left-panel > #setupCard[style*="block"], .left-panel > #setupCard:not([style]) { display: flex !important; flex-direction: column; flex: 0 1 auto; min-height: 0; }
+.left-panel > #setupCard[style*="block"], .left-panel > #setupCard:not([style]) { display: flex !important; flex-direction: column; flex: 1 1 auto; min-height: 0; }
 .setup-step { min-height: 0; overflow-y: auto; }
+/* the buttons that start a game stand at the bottom of the panel; what is above them gives way */
+.setup-step:has(> .setup-actions):not([style*="none"]) { display: flex !important; flex-direction: column; flex: 1 1 auto; overflow: visible; }
+.setup-step:has(> .setup-actions) > .status-body { flex: 1 1 0; min-height: 0; overflow-y: auto; }
+.setup-step:has(> .setup-actions) > .status-body > * { flex-shrink: 0; }
+.setup-actions { flex: none; padding: 0 16px 16px; background: var(--panel); }
+.setup-step .rules { flex: 1 1 0; min-height: 72px; overflow-y: auto; font-size: 0.85rem; line-height: 1.45; color: var(--dim); }
+.rules h4 { display: flex; align-items: center; gap: 7px; margin: 14px 0 4px; font-size: 0.87rem; font-weight: 600; color: var(--text); }
+.rules h4:first-child { margin-top: 0; }
+.rules h4 .ic { width: 16px; height: 16px; color: var(--accent); }
+.rules ul { list-style: none; }
+.rules li { position: relative; padding-left: 14px; }
+.rules li + li { margin-top: 3px; }
+.rules li::before { content: ''; position: absolute; left: 4px; top: 0.62em; width: 4px; height: 4px; border-radius: 50%; background: var(--muted); }
 .status-body { padding: 16px; display: flex; flex-direction: column; gap: 16px; }
 .section-label { display: block; font-size: 0.82rem; line-height: 18px; font-weight: 600; color: var(--dim); }
 .label-row { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; min-width: 0; }
@@ -187,6 +200,10 @@ fieldset { border: 0; min-width: 0; }
 
 /* before a game has moves there is no list to show: keep only the controls */
 .in-setup-flow:has(.hist-empty) .left-panel { flex: 1 1 auto; }
+/* moves on the board: they need the room more than the rules do */
+.in-setup-flow:has(#stepOfflineVariants:not([style*="none"])):not(:has(.hist-empty)) .left-panel { flex: 1 1 0; }
+.in-setup-flow:has(#stepOfflineVariants:not([style*="none"])):not(:has(.hist-empty)) .right-panel { flex: 0 0 38%; }
+.in-setup-flow:not(:has(.hist-empty)) #rulesOffline { display: none; }
 /* the other tabs have no use for the moves on the board and get the whole panel */
 .in-setup-flow:has(#stepOfflineVariants[style*="none"]):has(#setupCard[style*="block"]) .left-panel { flex: 1 1 auto; }
 .in-setup-flow:has(#stepOfflineVariants[style*="none"]):has(#setupCard[style*="block"]) .right-panel { flex: 0 0 auto; }
@@ -436,9 +453,6 @@ html[data-theme^="light"] .p-clock.clock-active { background: #1a1d22; color: #f
 .elo-slider::-moz-range-track { height: 6px; border-radius: 3px; background: linear-gradient(to right, var(--accent-fill) var(--fill, 0%), var(--panel3) 0); }
 .elo-slider::-webkit-slider-thumb { -webkit-appearance: none; width: 22px; height: 22px; margin-top: -8px; border-radius: 50%; background: #fff; box-shadow: 0 1px 4px rgba(0, 0, 0, 0.45); }
 .elo-slider::-moz-range-thumb { width: 22px; height: 22px; border: 0; border-radius: 50%; background: #fff; box-shadow: 0 1px 4px rgba(0, 0, 0, 0.45); }
-
-/* Play stays in reach when the panel is too short to show everything */
-#startBotBtn { position: sticky; bottom: 0; }
 
 /* Waiting for a friend */
 .wait-box { padding-top: 40px; align-items: stretch; text-align: center; }
@@ -691,6 +705,8 @@ html[data-theme^="light"] .toast { background: #1a1d22; color: #fff; }
 @media (max-height: 780px) and (min-width: 861px) {
   :root { --pad: 10px; --bar: 42px; }
   .status-body { padding: 14px 16px; gap: 12px; }
+  .setup-actions { padding-bottom: 12px; }
+  #rulesBot { display: none; }   /* the opponents fill the panel */
   .variant-tile, .tc-btn { height: 36px; }
   .variant-grid, .field { gap: 6px; }
   .tab { height: 46px; }
@@ -738,7 +754,10 @@ html[data-theme^="light"] .toast { background: #1a1d22; color: #fff; }
   .hist-nav-btn { height: 46px; }
   .tab { font-size: 0.84rem; }
   .variant-tile, .tc-btn { height: 44px; }
-  .setup-step { overflow: visible; }
+  .setup-step, .setup-step:has(> .setup-actions) > .status-body { flex: none; overflow: visible; }
+  .setup-step .rules { flex: none; height: 176px; }   /* one height, so Play stays where it is */
+  .setup-actions { position: sticky; bottom: 0; padding-top: 8px; z-index: 2; }
+  .in-setup-flow .left-panel, .in-setup-flow .right-panel { flex: none !important; }
   .dev-footer { position: static; height: auto; padding: 10px 0 20px; }
   .in-setup-flow .side { order: -1; }
   .in-setup-flow .dev-footer { padding-bottom: 14px; }
@@ -762,6 +781,10 @@ html[data-theme^="light"] .toast { background: #1a1d22; color: #fff; }
   .side { height: calc(var(--vh) - 4px); margin-top: 0; overflow-y: auto; }
   .dev-footer { position: static; height: auto; padding: 10px 0; }
   .side-main { overflow: visible; flex: none; }
+  .setup-step, .setup-step:has(> .setup-actions) > .status-body { flex: none; overflow: visible; }
+  .setup-step .rules { flex: none; height: 176px; }   /* one height, so Play stays where it is */
+  .setup-actions { position: sticky; bottom: 0; padding-top: 8px; z-index: 2; }
+  .in-setup-flow .left-panel, .in-setup-flow .right-panel { flex: none !important; }
   .left-panel { overflow: visible; }
   .right-panel { flex: none; }
   .hist-body { flex: none; height: 128px; }

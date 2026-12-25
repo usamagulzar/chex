@@ -152,6 +152,17 @@ console.log('Hidden Queen and Grasshopper');
 }
 
 // --- Computer opponents ---
+console.log('Rules text');
+{
+  const { gameRules } = require('../js/rules.js');
+  const titles = (v, o) => gameRules(v, o).map(s => s.title);
+  check('standard', titles({}), ['Standard chess']);
+  check('every variant is explained', ['draftEnabled', 'chess960Enabled', 'grasshopperEnabled', 'hiddenQueenEnabled', 'fogOfWarEnabled', 'diceChessEnabled', 'handAndBrainEnabled', 'identityTheftEnabled'].every(k => titles({ [k]: true }).length >= 2), true);
+  check('a mix gets its own section', titles({ diceChessEnabled: true, identityTheftEnabled: true }), ['Dice', 'Identity Theft', 'Together', 'Winning']);
+  const text = JSON.stringify(gameRules({ fogOfWarEnabled: true, diceChessEnabled: true }));
+  check('fog is won by taking the king', text.includes('Capture the king') && !text.includes('Checkmate the king') && !text.includes('In check'), true);
+}
+
 console.log('Computer opponents');
 {
   const { BOTS, BOT_LINES, weakLevel, pickWeakMove } = require('../js/bots.js');

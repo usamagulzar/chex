@@ -3,7 +3,7 @@
 // app.bot is { ...profile, myColor, clock, chess960, done } during and after such a game.
 Object.defineProperties(window.app, Object.getOwnPropertyDescriptors({
   bot: null,
-  chosenBotId: 'hamza',
+  chosenBotId: 'talha',
   customElo: 1000,
 
   get botActive() {
