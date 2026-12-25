@@ -313,6 +313,7 @@ html[data-theme^="light"] .p-clock.clock-active { background: #1a1d22; color: #f
 .piece svg { width: 100%; height: 100%; pointer-events: none; }
 .piece.mine { cursor: grab; }
 .piece.flip-piece svg { transform: rotate(180deg); }
+.faces-across { transform: rotate(180deg); }
 .piece.piece-ghost { pointer-events: none; z-index: 1; }
 .piece.dragging-active { z-index: 9999 !important; pointer-events: none !important; cursor: grabbing; }
 .piece.dragging-active svg { transform: scale(1.12); filter: drop-shadow(0 6px 6px rgba(0, 0, 0, 0.35)); }

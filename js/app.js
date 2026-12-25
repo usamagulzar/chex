@@ -724,9 +724,17 @@ if ((isEvalVisible || isBestMoveVisible) && window.analysis && !window.variants.
     if (grew && !isHidden(side)) window.ui.announce(`${side === 'w' ? 'White' : 'Black'} played ${moveHistory[n - 1].san}`);
   },
 
+  // Two people sit at opposite sides of one device: is this colour the far one?
+  sitsAcross(color) {
+    return opponentFlipped && !multi.active && !this.bot && this.gameState === 'playing' && color === (flipped ? 'w' : 'b');
+  },
+
   renderStatus() {
     const el = document.getElementById('statusTxt');
     if (!el) return;
+    // What the far player reads faces them, like their pieces do
+    el.classList.toggle('faces-across', !over && this.sitsAcross(turn));
+    for (const c of ['w', 'b']) document.getElementById(c === 'w' ? 'barW' : 'barB').classList.toggle('faces-across', this.sitsAcross(c));
 
     if (window.multi && window.multi.active && window.multi.disconnectTimeRemaining !== null && window.multi.disconnectTimeRemaining !== undefined && window.multi.disconnectTimeRemaining <= 30) {
       const isAbort = (window.moveHistory && window.moveHistory.length < 2);
@@ -1490,6 +1498,7 @@ if (window.variants && window.variants.diceChessEnabled) {
 
   showPowerSelect(r, c, color, types) {
     const container = document.getElementById('powerSelectContainer');
+    container.closest('.overlay').classList.toggle('faces-across', this.sitsAcross(color));
     const confirmBtn = document.getElementById('confirmPowerSelectBtn');
     container.innerHTML = '';
     window.pendingPowerSelection.selected = [];
@@ -3345,6 +3354,7 @@ let promotionCallback = null;
 function showPromo(color, cb) {
   promotionCallback = cb;
   const row = document.getElementById('promoRow'); row.innerHTML = '';
+  row.closest('.overlay').classList.toggle('faces-across', window.app.sitsAcross(color));
   ['Q', 'R', 'B', 'N'].forEach(t => {
     const btn = document.createElement('button'); btn.className = 'pbtn';
     btn.setAttribute('aria-label', { Q: 'Queen', R: 'Rook', B: 'Bishop', N: 'Knight' }[t]);
