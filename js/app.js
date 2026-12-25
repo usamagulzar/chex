@@ -26,10 +26,14 @@ window.app = {
 
   init() {
     this.bindEvents();
+    this.setupBots();
     // Keep the saved online game: checkAndRestoreSession offers to resume it in a moment
     this.localReset(null, { keepSession: true });
 	
-    setTimeout(() => this.checkAndRestoreSession(), TIMING.SESSION_RESTORE_DELAY_MS);
+    setTimeout(async () => {
+      await this.checkAndRestoreSession();
+      await this.handleInviteOnLoad();
+    }, TIMING.SESSION_RESTORE_DELAY_MS);
   },
 
   hideResultBanner() {
@@ -63,6 +67,8 @@ window.app = {
   renderAll() {
     if (over && this.pendingProposal) this.closeProposal();
     if (over && window.timer && window.timer.active) window.timer.stop();
+    if (over) this.clearPremove();
+    if (over && this.bot) this.bot.done = true;
     this.syncPlayerNames();
     const fogToggle = document.getElementById('fogOfWarToggle');
     if (fogToggle) {
@@ -103,7 +109,7 @@ window.app = {
       undoBtn.style.display = showUndo ? 'block' : 'none';
       
       // Online you take back your own move, so you need to have made one
-      const isUndoDisabled = !gameActive || over || (multi.active && (this.undoPending || !moveHistory.some(m => m.turn === multi.myColor)));
+      const isUndoDisabled = !gameActive || over || ((multi.active || this.botActive) && (this.undoPending || !moveHistory.some(m => m.turn === this.myColor)));
       undoBtn.disabled = isUndoDisabled;
       undoBtn.style.opacity = isUndoDisabled ? '0.4' : '1';
       undoBtn.style.pointerEvents = isUndoDisabled ? 'none' : 'auto';
@@ -269,6 +275,13 @@ if ((isEvalVisible || isBestMoveVisible) && window.analysis && !window.variants.
     const isEditMode = (this.gameState !== 'playing' || over) && !multi.active && this.editorTool === 'edit';
     const suppressMoveHints = isDrafting || isEditMode;
 
+    // Premove: the lined-up move, or the piece picked up for one and where it may go
+    const pmSquares = this.premove ? [this.premove.from, this.premove.to] : (this.premoveSel ? [this.premoveSel] : []);
+    const premoveMarks = new Set(pmSquares.map(s => `${s.r},${s.c}`));
+    const pmHintsOn = this.premoveSel && document.getElementById('showHintsToggle')?.checked !== false;
+    const premoveHints = new Set(pmHintsOn ? this.premoveTargets(this.premoveSel.r, this.premoveSel.c).map(s => `${s.r},${s.c}`) : []);
+    const canPremove = this.canPremove;
+
     for (let rIdx = 0; rIdx < 8; rIdx++) {
       for (let cIdx = 0; cIdx < 8; cIdx++) {
         const r = getDisplayRow(rIdx), c = getDisplayCol(cIdx);
@@ -297,6 +310,8 @@ if ((isEvalVisible || isBestMoveVisible) && window.analysis && !window.variants.
         const isFogged = hasFog && !visibleSquares.has(`${r},${c}`);
         if (isFogged) {
           sq.classList.add('fog');
+          if (premoveMarks.has(`${r},${c}`)) sq.classList.add('premove');
+          if (premoveHints.has(`${r},${c}`)) sq.classList.add('mhint');
         }
 
         // Apply draft highlighting
@@ -308,6 +323,8 @@ if ((isEvalVisible || isBestMoveVisible) && window.analysis && !window.variants.
         }
 
         if (!isFogged) {
+          if (premoveMarks.has(`${r},${c}`)) sq.classList.add('premove');
+          if (premoveHints.has(`${r},${c}`)) sq.classList.add('mhint');
           if (!suppressMoveHints && selectedSquare?.r === r && selectedSquare?.c === c) sq.classList.add('selectedSquare');
           
           if (lastMove) {
@@ -333,11 +350,11 @@ if ((isEvalVisible || isBestMoveVisible) && window.analysis && !window.variants.
   
             const pe = document.createElement('div');
             pe.className = 'piece';
-            const shouldFlip = opponentFlipped && ((!isPerspectiveFlipped && piece.color === 'b') || (isPerspectiveFlipped && piece.color === 'w'));
+            const shouldFlip = opponentFlipped && !this.bot && ((!isPerspectiveFlipped && piece.color === 'b') || (isPerspectiveFlipped && piece.color === 'w'));
             if (shouldFlip) pe.classList.add('flip-piece');
             
-            const isMyTurnOnline = multi.active ? (multi.myColor === turn) : true;
-            if (piece.color === turn && !over && isMyTurnOnline && !isDrafting) {
+            const isMyTurnOnline = (multi.active || this.botActive) ? (this.myColor === turn) : true;
+            if (canPremove ? piece.color === this.myColor : (piece.color === turn && !over && isMyTurnOnline && !isDrafting)) {
               pe.classList.add('mine');
             }
             // Allow draft edits on user pieces
@@ -562,6 +579,7 @@ if ((isEvalVisible || isBestMoveVisible) && window.analysis && !window.variants.
 
   renderHist() {
     const body = document.getElementById('histBody'); body.innerHTML = '';
+    this.renderOpening();
     const activeIdx = viewIndex - 1;
 
     if (moveHistory.length === 0) {
@@ -656,6 +674,33 @@ if ((isEvalVisible || isBestMoveVisible) && window.analysis && !window.variants.
     if (nextBtn) nextBtn.disabled = viewIndex >= moveHistory.length;
     this.syncHistEnds();
     this.announceMove(isOpponentMove);
+  },
+
+  // The opening's name under the move list header
+  renderOpening() {
+    const el = document.getElementById('openingName');
+    const v = window.variants;
+    const hidden = moveHistory.length === 0 || v.chess960Enabled || v.identityTheftEnabled || v.draftEnabled
+      || (v.fogOfWarEnabled && !over)    // it would give the opponent's moves away
+      || !boardHistory[0] || boardToFen(boardHistory[0].board, 'w', castling, null).split(' ')[0] !== INIT_FEN.split(' ')[0];
+    if (hidden) { el.hidden = true; this._openingKey = null; return; }
+    if (!window.openings.names) {
+      el.hidden = true;
+      window.openings.load().then(() => { if (window.openings.names) this.renderOpening(); });
+      return;
+    }
+    const key = viewIndex + ':' + moveHistory.map(m => m.san).join(' ');
+    if (key === this._openingKey) return;
+    this._openingKey = key;
+    const fens = boardHistory.slice(1, viewIndex).slice(0, 40).map(s => boardToFen(s.board, s.turn, s.castling, null));
+    if (viewIndex > 0 && viewIndex <= 41) fens.push(boardToFen(board, turn, castling, null));
+    const hit = window.openings.find(fens);
+    el.hidden = !hit;
+    if (hit) {
+      el.querySelector('b').textContent = hit.eco;
+      el.querySelector('span').textContent = hit.name;
+      el.title = hit.name;
+    }
   },
 
   syncHistEnds() {
@@ -791,7 +836,7 @@ if ((isEvalVisible || isBestMoveVisible) && window.analysis && !window.variants.
     const isFog = window.variants && window.variants.isFogOfWarActive;
     let turnName = (turn === 'w' ? 'White' : 'Black');
     if (window.multi && window.multi.active) {
-      const activeUser = (turn === 'w') ? window.multi.peerId : window.multi.opponentId;
+      const activeUser = (turn === window.multi.myColor) ? window.multi.peerId : window.multi.opponentId;
       if (activeUser) {
         turnName = activeUser.charAt(0).toUpperCase() + activeUser.slice(1);
       }
@@ -800,7 +845,13 @@ if ((isEvalVisible || isBestMoveVisible) && window.analysis && !window.variants.
     if (over && viewIndex < moveHistory.length) {
       txt += '<span class="status-tag">Reviewing</span>';
     }
-    txt += escapeHtml(turnName) + ((!isFog && inCheck(turn, board)) ? ' is in check!' : ' to move');
+    const check = !isFog && inCheck(turn, board);
+    if (this.botActive) {
+      if (turn === this.bot.myColor) txt += check ? 'You are in check!' : 'Your move';
+      else txt += `${this.bot.name} is thinking…`;
+    } else {
+      txt += escapeHtml(turnName) + (check ? ' is in check!' : ' to move');
+    }
 
 // Dice Chess allowed pieces info
     if (window.variants.isDiceChessActive) {
@@ -837,6 +888,7 @@ if ((isEvalVisible || isBestMoveVisible) && window.analysis && !window.variants.
   },
 
   syncPlayerNames() {
+    this.syncAvatars();
     const nameW = document.getElementById('nameW');
     const nameB = document.getElementById('nameB');
     if (!nameW || !nameB) return;
@@ -846,6 +898,10 @@ if ((isEvalVisible || isBestMoveVisible) && window.analysis && !window.variants.
       const blackUser = (window.multi.myColor === 'b') ? window.multi.peerId : window.multi.opponentId;
       nameW.textContent = whiteUser ? (whiteUser.charAt(0).toUpperCase() + whiteUser.slice(1)) : 'White';
       nameB.textContent = blackUser ? (blackUser.charAt(0).toUpperCase() + blackUser.slice(1)) : 'Black';
+    } else if (this.bot) {
+      const botName = `${this.bot.name} (${botRating(this.bot)})`;
+      nameW.textContent = this.bot.myColor === 'w' ? 'You' : botName;
+      nameB.textContent = this.bot.myColor === 'b' ? 'You' : botName;
     } else {
       nameW.textContent = 'White';
       nameB.textContent = 'Black';
@@ -1250,6 +1306,7 @@ if ((isEvalVisible || isBestMoveVisible) && window.analysis && !window.variants.
   execMove(fromRow, fromCol, toRow, toCol, flags, promo = null) {
     // Moving on answers an open undo request with "no"
     if (multi.active && this.pendingProposal === 'undo') this.closeProposal();
+    if (!this.waitingForOpponent) this.clearPremove();   // keep it while the bot's move is played
     this.execMoveDirect(fromRow, fromCol, toRow, toCol, flags, promo);
 
     // Roll dice / Think Stockfish
@@ -1263,6 +1320,7 @@ if ((isEvalVisible || isBestMoveVisible) && window.analysis && !window.variants.
     }
 
     this.renderAll();
+    this.botTurn();
   },
 
   execMoveDirect(fromRow, fromCol, toRow, toCol, flags, promo = null) {
@@ -1385,7 +1443,7 @@ if (window.variants && window.variants.diceChessEnabled) {
     else window.audio.playSound('move');
 
     // Auto rotate perspective locally if set in Pass 'n' Play
-    if (!multi.active && this.passPlayMode === 'rotate') {
+    if (!multi.active && !this.bot && this.passPlayMode === 'rotate') {
       flipped = (turn === 'b');
     }
 
@@ -1399,7 +1457,7 @@ if (window.variants && window.variants.diceChessEnabled) {
       }
       window.app.saveGameToHistory(title);
       setTimeout(() => {
-        document.getElementById('resultTitle').textContent = title;
+        document.getElementById('resultTitle').textContent = window.app.resultTitleFor(title);
         document.getElementById('resultSub').textContent = sub;
         document.getElementById('resultBanner').classList.add('show');
         if (!isMate && !(cap && cap.type === 'K')) window.audio.playSound('end');
@@ -1865,7 +1923,11 @@ if (window.variants && window.variants.diceChessEnabled) {
 
   activateSquare(r, c) {
     if (window.pendingPowerSelection) return;
-    if (this.gameState === 'playing' && multi.active && turn !== multi.myColor && !window.variants.isDraftActive) return;
+    if (this.waitingForOpponent) {
+      if (viewIndex !== moveHistory.length) jumpTo(moveHistory.length);
+      else if (this.canPremove) this.premoveTap(r, c);
+      return;
+    }
     if (window.variants.diceChessEnabled && (over || this.isReviewMode)) return;
     const isEditMode = (this.gameState !== 'playing' || over) && !multi.active && this.editorTool === 'edit';
     const isAnalysis = (this.gameState !== 'playing' || over) && !multi.active;
@@ -1880,7 +1942,8 @@ if (window.variants && window.variants.diceChessEnabled) {
     if (pointerId !== null || window.pendingPowerSelection) return;
     
     // Lock controls online when it is opponent's turn (only if game is active)
-	if (this.gameState === 'playing' && multi.active && turn !== multi.myColor && !window.variants.isDraftActive) return;
+	if (this.waitingForOpponent) { this.premovePointerDown(e); return; }
+	if (e.button === 2) return;
   if (window.variants.diceChessEnabled && (over || this.isReviewMode)) return;
 
     // Handle Board Editor placement click interactions
@@ -2126,6 +2189,7 @@ if (window.variants && window.variants.diceChessEnabled) {
 
   isMyTurn() {
     if (this.gameState !== 'playing') return true;
+    if (this.botActive) return this.bot.myColor === turn;
     return !multi.active || multi.myColor === turn;
   },
 
@@ -2222,6 +2286,10 @@ if (window.variants && window.variants.diceChessEnabled) {
   },
 
   readClockConfig(mode) {
+    if (mode === 'Bot') {
+      const [min, inc] = document.getElementById('clockSelectBot').value.split('|').map(Number);
+      return { wTime: min * 60, bTime: min * 60, wInc: inc, bInc: inc };
+    }
     // 'Lobby' uses elements: clockSelectLobby, wTimeLobby, bTimeLobby, wIncLobby, bIncLobby
     // 'Offline' uses elements: clockSelectOffline, wTimeOff, bTimeOff, wIncOff, bIncOff
     const isLobby = mode === 'Lobby';
@@ -2256,7 +2324,14 @@ if (window.variants && window.variants.diceChessEnabled) {
       return;
     }
 
-    document.getElementById('challengeSetupOv')?.classList.add('show');
+    this.openChallengeSetup('challenge');
+  },
+
+  // The same settings dialog serves a challenge by name and an invite link
+  openChallengeSetup(mode) {
+    this.challengeMode = mode;
+    document.getElementById('confirmChallengeSetupBtn').textContent = mode === 'invite' ? 'Create link' : 'Send challenge';
+    document.getElementById('challengeSetupOv').classList.add('show');
   },
 
   cancelChallengeSetup() {
@@ -2264,6 +2339,7 @@ if (window.variants && window.variants.diceChessEnabled) {
   },
 
   confirmChallengeSetup() {
+    if (this.challengeMode === 'invite') { this.createInvite(); return; }
     // Step 2: triggered by the Confirm button inside the Challenge Settings dialog.
     // Reads the chosen time control + color, then actually sends the challenge.
     const sendBtn = document.getElementById('sendChallengeBtn');
@@ -2291,13 +2367,14 @@ if (window.variants && window.variants.diceChessEnabled) {
 
     sendBtn.disabled = true;
     sendBtn.textContent = 'Waiting for opponent...';
+    this.showWaiting({ title: `Waiting for ${targetUser}`, text: 'They have 30 seconds to answer.' });
   },
 
   // Sends the challenge; if it can't be sent, says why and frees the buttons again
-  async sendChallengeOrExplain(targetUser, variants, colorReq, clockConfig) {
+  async sendChallengeOrExplain(targetUser, variants, colorReq, clockConfig, options) {
     let problem;
     try {
-      problem = await multi.sendChallenge(targetUser, variants, colorReq, clockConfig);
+      problem = await multi.sendChallenge(targetUser, variants, colorReq, clockConfig, options);
     } catch (err) {
       console.error('Failed to send challenge:', err);
       problem = "Couldn't send the challenge. Check your connection and try again.";
@@ -2312,11 +2389,11 @@ if (window.variants && window.variants.diceChessEnabled) {
   },
 
   resetRematchButtons() {
+    this.rematchPending = false;
     ['rematchBtnStatus', 'rematchBtn'].forEach(id => {
       const btn = document.getElementById(id);
-      if (!btn) return;
       btn.disabled = false;
-      if (btn.textContent.includes('Request Sent')) btn.textContent = 'Rematch';
+      if (!btn.textContent.includes('Rematch')) btn.textContent = 'Rematch';
     });
   },
 
@@ -2326,7 +2403,9 @@ if (window.variants && window.variants.diceChessEnabled) {
     const btn = document.getElementById('acceptChallengeBtn');
     if (btn) { btn.disabled = true; btn.textContent = 'Accepting...'; }
     const challengeId = this.pendingChallenge.challengeId;
+    this.accepting = true;     // the challenge leaves the pending list now; keep the popup
     const ok = await multi.acceptChallenge(challengeId);
+    this.accepting = false;
     if (btn) { btn.disabled = false; btn.textContent = 'Accept'; }
     if (ok === 'gone') {
       this.closeChallengePopup();
@@ -2396,6 +2475,7 @@ if (window.variants && window.variants.diceChessEnabled) {
     if (popup) popup.style.display = 'none';
     
     if (type === 'undo') {
+      this.clearPremove();
       for (let i = 0; i < this.pendingUndoPlies; i++) this.localUndo();
       // Save the undone position with the signal, so a refresh doesn't bring the move back
       const undonePgn = exportPgn();
@@ -2687,6 +2767,8 @@ if (window.variants && window.variants.diceChessEnabled) {
     window.variants.init();
     this.resetRematchButtons();
     this.closeChallengePopup();
+    this.leaveWaiting();
+    multi.cancelInvite();
 
     // Start the clock only now: localReset() above stops and refills it
     const cc = clockConfig || { wTime: 0, bTime: 0, wInc: 0, bInc: 0 };
@@ -2850,6 +2932,7 @@ if (window.variants && window.variants.diceChessEnabled) {
 
   onChallengeDeclined(message = 'Opponent declined your challenge.') {
     alert(message);
+    this.leaveWaiting();
     const sendBtn = document.getElementById('sendChallengeBtn');
     sendBtn.disabled = false;
     sendBtn.textContent = 'Send Challenge';
@@ -2888,9 +2971,8 @@ if (window.variants.handAndBrainEnabled && !window.variants.isDraftActive) {
   window.variants.requestBrainMove(turn);   // add
 }
 
-	  
-	
     this.renderAll();
+    this.runPremove();
     return true;
   },
   
@@ -2975,6 +3057,7 @@ onDiceRoll(data) {
   },
 
   onUndoAccepted(data = {}) {
+    this.clearPremove();
     if (typeof data.pgn === 'string') {
       // The PGN listener has normally applied this already; only import if it hasn't
       if (multi.lastProcessedPgn !== data.pgn) {
@@ -3202,6 +3285,8 @@ if (window.variants.handAndBrainEnabled && !window.variants.draftEnabled) {
     this.isReviewMode = false;
     this.closeProposal();
     this.undoPending = false;
+    this.clearBot();
+    this.clearPremove();
     if (!keepSession) this.clearSessionState();
     this.hideResultBanner();
 
@@ -3216,6 +3301,7 @@ if (window.variants.handAndBrainEnabled && !window.variants.draftEnabled) {
   },
 
   startGame() {
+    this.clearBot();
     this.activeGameId = 'game-' + Date.now();
     const getT = (offId) => document.getElementById(offId)?.checked || false;
     const getS = (offId) => document.getElementById(offId)?.value || 'steal';
@@ -3266,12 +3352,17 @@ if (window.variants.handAndBrainEnabled && !window.variants.draftEnabled) {
       if (!name) return 'Unknown';
       return name.charAt(0).toUpperCase() + name.slice(1);
     };
-    const whitePlayer = multi.active 
+    let whitePlayer = multi.active 
       ? (multi.myColor === 'w' ? getCapitalized(multi.peerId) : getCapitalized(multi.opponentId))
       : 'White';
-    const blackPlayer = multi.active
+    let blackPlayer = multi.active
       ? (multi.myColor === 'b' ? getCapitalized(multi.peerId) : getCapitalized(multi.opponentId))
       : 'Black';
+
+    if (this.bot) {
+      whitePlayer = this.bot.myColor === 'w' ? 'You' : this.bot.name;
+      blackPlayer = this.bot.myColor === 'b' ? 'You' : this.bot.name;
+    }
 
     const gameRecord = {
       id: this.activeGameId,
@@ -3288,7 +3379,9 @@ if (window.variants.handAndBrainEnabled && !window.variants.draftEnabled) {
         identityTheftEnabled: !!window.variants.identityTheftEnabled,
 		handAndBrainEnabled: !!window.variants.handAndBrainEnabled 
       },
-      isMultiplayer: !!multi.active
+      isMultiplayer: !!multi.active,
+      myColor: this.myColor,
+      bot: this.bot ? { name: this.bot.name, rating: botRating(this.bot) } : null
     };
     
     window.historyStorage.saveGame(gameRecord).catch(err => {
@@ -3322,29 +3415,27 @@ if (window.variants.handAndBrainEnabled && !window.variants.draftEnabled) {
         const timeStr = new Date(g.date).toLocaleDateString() + ' ' + new Date(g.date).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
         const resultText = g.result || 'Ongoing / Incomplete';
 
-        const isMulti = g.isMultiplayer !== undefined ? g.isMultiplayer : (g.white !== 'White' || g.black !== 'Black');
+        const isMulti = g.bot ? true : g.isMultiplayer !== undefined ? g.isMultiplayer : (g.white !== 'White' || g.black !== 'Black');
         const myName = (window.multi && window.multi.peerId) ? window.multi.peerId.toLowerCase() : '';
         
         let circleColor = '#9e9e9e'; // Default grey for draw, unfinished, or offline
         let opponentLabel = 'Offline';
 
         if (isMulti) {
-          const oppName = (g.white.toLowerCase() === myName) ? g.black : g.white;
+          const oppName = g.bot ? `${g.bot.name} (${g.bot.rating})` : (g.white.toLowerCase() === myName) ? g.black : g.white;
           opponentLabel = `vs ${oppName}`;
           
-          if (myName) {
-            const isDraw = resultText.includes('Draw') || resultText.includes('Aborted');
+          if (myName || g.bot) {
+            const isDraw = /draw|aborted/i.test(resultText);
             const isUnfinished = resultText === '*' || resultText.includes('Ongoing') || resultText.includes('Review');
             
             if (!isDraw && !isUnfinished) {
-              if (resultText.includes('won') || resultText.includes('Wins')) {
-                const iWon = (g.white.toLowerCase() === myName && resultText.includes('White')) || 
-                             (g.black.toLowerCase() === myName && resultText.includes('Black'));
-                circleColor = iWon ? '#4ade80' : '#f87171';
-              } else if (resultText.includes('Resigned')) {
-                const iResigned = resultText.toLowerCase().includes(myName);
-                circleColor = iResigned ? '#f87171' : '#4ade80';
-              }
+              // Results name a colour ("Black Wins!") or a player ("Amir Resigned", "Amir won on time")
+              const mine = g.myColor || (g.white.toLowerCase() === myName ? 'w' : 'b');
+              const text = resultText.toLowerCase();
+              const namesMe = text.startsWith(mine === 'w' ? 'white ' : 'black ') || text.startsWith((mine === 'w' ? g.white : g.black).toLowerCase() + ' ');
+              const iWon = text.includes('resigned') ? !namesMe : namesMe;
+              circleColor = iWon ? '#4ade80' : '#f87171';
             }
           }
         }
@@ -3504,6 +3595,12 @@ if (window.variants.handAndBrainEnabled && !window.variants.draftEnabled) {
   },
 
   rematch() {
+    if (this.bot) { this.rematchBot(); return; }
+    if (this.rematchPending) {
+      multi.cancelChallenge();
+      this.resetRematchButtons();
+      return;
+    }
     if (multi.active) {
       const targetUser = multi.opponentId;
       if (!targetUser) return;
@@ -3523,17 +3620,13 @@ if (window.variants.handAndBrainEnabled && !window.variants.draftEnabled) {
         bInc: window.timer ? Math.round(window.timer.blackInc / 1000) : 0
       };
       // A new shuffled start each time
+      delete variants.inviteId;
       if (variants.chess960Enabled) variants.chess960Fen = generateChess960StartFen();
       const oppositeColor = multi.myColor === 'w' ? 'b' : 'w';
 
-      const rematchBtn = document.getElementById('rematchBtnStatus');
-      const bannerBtn = document.getElementById('rematchBtn');
-      [rematchBtn, bannerBtn].forEach(btn => {
-        if (btn) {
-          btn.disabled = true;
-          if (btn.textContent.includes('Rematch')) btn.textContent = 'Request Sent...';
-        }
-      });
+      // The same buttons take the request back while it is unanswered
+      this.rematchPending = true;
+      ['rematchBtnStatus', 'rematchBtn'].forEach(id => { document.getElementById(id).textContent = 'Cancel request'; });
 
       this.sendChallengeOrExplain(targetUser, variants, oppositeColor, clockConfig);
     } else {
@@ -3567,13 +3660,13 @@ if (window.variants.handAndBrainEnabled && !window.variants.draftEnabled) {
         multi.saveGameResult('Aborted');
       }
     } else {
-      const isWhite = multi.active ? (multi.myColor === 'w') : (turn === 'w');
+      const isWhite = this.myColor ? this.myColor === 'w' : (turn === 'w');
       let myName = (isWhite ? 'White' : 'Black');
       if (multi.active && multi.peerId) {
         myName = multi.peerId.charAt(0).toUpperCase() + multi.peerId.slice(1);
       }
-      document.getElementById('resultTitle').textContent = multi.active ? 'Opponent wins!' : `${isWhite ? 'Black' : 'White'} wins!`;
-      document.getElementById('resultSub').textContent = myName + ' resigned';
+      document.getElementById('resultTitle').textContent = multi.active ? 'Opponent wins!' : this.resultTitleFor(`${isWhite ? 'Black' : 'White'} Wins!`);
+      document.getElementById('resultSub').textContent = (this.bot ? 'You' : myName) + ' resigned';
       if (multi.active) {
         multi.sendSignal('resign');
         multi.saveGameResult(myName + ' Resigned');
@@ -3594,7 +3687,11 @@ if (window.variants.handAndBrainEnabled && !window.variants.draftEnabled) {
         multi.sendSignal('propose-draw');
       }
     } else {
-      if (await window.ui.confirm('The game ends as a draw by agreement.', { title: 'Agree to a draw?', ok: 'Agree' }) && this.gameState === 'playing' && !over && !multi.active) {
+      if (this.bot && !this.botAcceptsDraw()) {
+        alert(`${this.bot.name} wants to play on.`);
+        return;
+      }
+      if (await window.ui.confirm(this.bot ? `${this.bot.name} agrees to a draw. End the game?` : 'The game ends as a draw by agreement.', { title: 'Agree to a draw?', ok: 'Agree' }) && this.gameState === 'playing' && !over && !multi.active) {
         over = true;
 		if (window.timer) window.timer.stop();
         this.isReviewMode = true;
@@ -3681,7 +3778,7 @@ if (window.variants.handAndBrainEnabled && !window.variants.draftEnabled) {
         winnerName = winnerUser.charAt(0).toUpperCase() + winnerUser.slice(1);
       }
     }
-    document.getElementById('resultTitle').textContent = `${winnerName} Wins!`;
+    document.getElementById('resultTitle').textContent = this.resultTitleFor(`${winnerName} Wins!`);
     document.getElementById('resultSub').textContent = 'Won on time';
     if (multi.active) {
        multi.saveGameResult(`${winnerName} won on time`);
@@ -3729,6 +3826,7 @@ function triggerImport() {
   
   window.app.branches = null;
   window.app.currentBranchId = 'main';
+  window.app.clearBot();
   
   if (isValidFen(val)) {
     if (!isValidFen(val, true)) {
@@ -3838,6 +3936,8 @@ function undoMove() {
       undoBtn.disabled = true;
       undoBtn.textContent = "Waiting...";
     }
+  } else if (window.app.bot) {
+    window.app.undoVsBot();
   } else {
     window.app.localUndo();
   }
