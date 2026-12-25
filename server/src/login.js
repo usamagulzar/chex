@@ -28,9 +28,16 @@ export async function readPass(env, pass) {
   } catch { return null; }
 }
 
+// Does an account have this name, here or among the older ones that haven't signed in here yet?
+async function registered(env, name) {
+  if (await nameOwner(env, name)) return true;
+  try { return !!await firestore(env, `usernames/${name.toLowerCase()}`); }
+  catch (err) { console.warn('old names not checked:', err.message); return false; }
+}
+
 export async function newGuest(env) {
   let name;
-  do name = guestName(await nextGuest(env)); while (await nameOwner(env, name));   // an old account may have it
+  do name = guestName(await nextGuest(env)); while (await registered(env, name));
   return { uid: 'g:' + crypto.randomUUID(), name, guest: true };
 }
 
@@ -62,7 +69,7 @@ export async function firebaseUid(env, token) {
 // Usernames chosen before Chex had its own server are still in Firestore
 async function firestore(env, path, token) {
   const res = await fetch(`${env.FIRESTORE_URL}/v1/projects/${env.FIREBASE_PROJECT}/databases/(default)/documents/${path}`,
-    { headers: { Authorization: 'Bearer ' + token } });
+    { headers: token ? { Authorization: 'Bearer ' + token } : {} });
   if (res.status === 404) return null;
   if (!res.ok) throw new Error('firestore ' + res.status);
   return (await res.json()).fields || {};

@@ -82,6 +82,13 @@ const mv = (g, s, n) => { const p = g.wait(m => m.t === 'game'); g.send({ t: 'mo
 try {
   console.log('Login');
   const A = await guest(), B = await guest(), C = await guest();
+  // An older account owns the next guest name: it must be skipped
+  const { guestName } = await import('../src/guests.js');
+  const count = Array.from({ length: 1e5 }, (_, i) => i).find(i => guestName(i) === C.name);
+  for (let i = -20; i <= 40; i++) if (guestName(count + i) !== C.name && count + i >= 0) oldUsers['skip' + i] = guestName(count + i);
+  const next = (await guest()).name;
+  ok('a registered name is never given to a guest', !Object.values(oldUsers).includes(next), next);
+  for (let i = -20; i <= 40; i++) delete oldUsers['skip' + i];
   ok('guest names', /^[A-Z][a-z]+\d+$/.test(A.name) && A.name !== B.name);
   ok('a pass is kept', (await post('session', { pass: A.pass })).name === A.name);
   const evil = b({ u: 'someone', n: 'Magnus', x: Date.now() * 2 }) + '.' + A.pass.split('.')[1];
