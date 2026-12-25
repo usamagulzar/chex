@@ -9,8 +9,8 @@ const firebaseConfig = {
   appId: "1:237580909329:web:6a46754688f73b7c05eab0"
 };
 const FIREBASE_SDK = 'https://www.gstatic.com/firebasejs/10.9.0/';
-const PASS_KEY = 'chex_pass';     // who this browser is, shared by all its tabs
-const GUEST_KEY = 'chex_guest';   // its guest identity, kept while signed in to an account
+const PASS_KEY = 'chex_player';     // who this browser is, shared by all its tabs
+const GUEST_KEY = 'chex_player_guest';   // its guest identity, kept while signed in to an account
 
 // Guest names of older versions (the server now gives out names like Knight7)
 function isGuestName(name) {
@@ -29,7 +29,7 @@ window.auth = {
     // A guest with an old-style name gets a new one, unless a game is waiting to be resumed
     if (this.pass && !this.isAuthenticated && isGuestName(this.username) && !sessionStorage.getItem('chessology_session')) this.forget();
     window.addEventListener('storage', e => { if (e.key === PASS_KEY && e.newValue) this.follow(); });
-    localStorage.removeItem('chessology_username');
+    ['chessology_username', 'chex_pass', 'chex_guest'].forEach(k => localStorage.removeItem(k));   // older versions
     if (!this.pass) this.forget();
     this.ready().then(() => multi.connect(), () => multi.connect());   // offline: keeps trying by itself
   },

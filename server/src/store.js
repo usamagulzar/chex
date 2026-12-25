@@ -22,12 +22,12 @@ let secret = null;
 // The key that signs logins: made once, never leaves the database
 export function signingSecret(env) {
   secret ||= (async () => {
-    const read = d => d.prepare("SELECT v FROM settings WHERE k = 'secret'").first();
+    const read = d => d.prepare("SELECT v FROM settings WHERE k = 'signing-key'").first();
     const have = await quick(env, read);
     if (have) return have.v;
     const d = await db(env);
     const fresh = [...crypto.getRandomValues(new Uint8Array(32))].map(b => b.toString(16).padStart(2, '0')).join('');
-    await d.prepare("INSERT OR IGNORE INTO settings VALUES ('secret', ?)").bind(fresh).run();
+    await d.prepare("INSERT OR IGNORE INTO settings VALUES ('signing-key', ?)").bind(fresh).run();
     return (await read(d)).v;
   })().catch(err => { secret = null; throw err; });
   return secret;
@@ -36,8 +36,8 @@ export function signingSecret(env) {
 // Counts guests: 0, 1, 2... One at a time, so that no name is skipped
 export async function nextGuest(env) {
   const [, { results }] = await quick(env, d => d.batch([
-    d.prepare("INSERT OR IGNORE INTO settings VALUES ('guests', '0')"),
-    d.prepare("UPDATE settings SET v = CAST(CAST(v AS INTEGER) + 1 AS TEXT) WHERE k = 'guests' RETURNING CAST(v AS INTEGER) AS n")
+    d.prepare("INSERT OR IGNORE INTO settings VALUES ('guest-count', '0')"),
+    d.prepare("UPDATE settings SET v = CAST(CAST(v AS INTEGER) + 1 AS TEXT) WHERE k = 'guest-count' RETURNING CAST(v AS INTEGER) AS n")
   ]));
   return results[0].n - 1;
 }

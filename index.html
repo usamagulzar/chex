@@ -14,14 +14,14 @@
   // A new visitor's name is asked for at once, while the rest of the page is still loading.
   // js/auth.js then finds it saved (it waits for this lock).
   try {
-    if (!localStorage.getItem('chex_pass') && navigator.locks) navigator.locks.request('chex_pass', async function () {
-      if (localStorage.getItem('chex_pass')) return;
+    if (!localStorage.getItem('chex_player') && navigator.locks) navigator.locks.request('chex_player', async function () {
+      if (localStorage.getItem('chex_player')) return;
       var res = await fetch('/api/session', { method: 'POST', body: '{}' });
       if (!res.ok) return;
       var me = await res.json();
       me.at = Date.now();
-      localStorage.setItem('chex_guest', JSON.stringify(me));
-      localStorage.setItem('chex_pass', JSON.stringify(me));
+      localStorage.setItem('chex_player_guest', JSON.stringify(me));
+      localStorage.setItem('chex_player', JSON.stringify(me));
     }).catch(function () {});
   } catch (e) {}
 </script>

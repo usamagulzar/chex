@@ -133,7 +133,7 @@ export class Game extends DurableObject {
     const list = [['diceChessEnabled', 'Dice Chess'], ['fogOfWarEnabled', 'Fog of War'], ['draftEnabled', 'Draft Mode'],
       ['identityTheftEnabled', 'Identity Theft'], ['handAndBrainEnabled', 'Hand and Brain'], ['chess960Enabled', 'Chess960']];
     try {
-      if (s.moves.length) {
+      if (s.moves.length >= 4) {   // two each: shorter games aren't kept
         await saveOnlineGame(this.env, {
           id: s.id, date: s.createdAt, white: cap(names.w), black: cap(names.b), pgn: this.match.pgn(),
           result: resultText(s.result, s.players), winner: s.result.winner, why: s.result.why,
