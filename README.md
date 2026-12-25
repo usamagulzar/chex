@@ -243,6 +243,7 @@ chex/
 │   ├── stockfish-19-lite-single.js   # Stockfish engine (WASM loader)
 │   ├── stockfish-19-lite-single.wasm # Stockfish engine binary
 │   ├── svg.js                  # SVG piece/board rendering
+│   ├── merged-pieces.js        # Drawings of pieces with two powers
 │   ├── timer.js                # Game clocks / time controls
 │   ├── ui.js                    # DOM/UI glue and interaction handling
 │   └── variants.js              # All six game variants (see above)
