@@ -25,7 +25,7 @@ function randomMove(m) {
   const caps = all.filter(x => rules.realBoard[x.to.r][x.to.c]);
   const x = caps.length && Math.random() < 0.5 ? pick(caps) : pick(all);
   const mv = { from: sqn(x.from.r, x.from.c), to: sqn(x.to.r, x.to.c), castle: !!x.flags.castle };
-  if (!x.flags.hq && m.needsPromotion(x.from, x.to)) mv.promo = pick(['Q', 'R', 'B', 'N']);
+  if (rules.needsPromotion(rules.realBoard, x.from, x.to, x.flags)) mv.promo = pick(['Q', 'R', 'B', 'N', ...(m.s.variants.grasshopperEnabled ? ['G'] : [])]);
   const types = rules.applyMv(rules.realBoard, x.from, x.to, x.flags, mv.promo)[x.to.r][x.to.c].types;
   if (types.length > 2) mv.powers = types.slice(0, 2);
   return m.play(m.turn, mv, m.s.moves.length, T);
@@ -37,7 +37,12 @@ const combos = [{}, { chess960Enabled: true }, { diceChessEnabled: true }, { ide
   { identityTheftEnabled: true, identityTheftMode: 'append' }, { handAndBrainEnabled: true }, { fogOfWarEnabled: true },
   { fogOfWarEnabled: true, diceChessEnabled: true }, { fogOfWarEnabled: true, handAndBrainEnabled: true },
   { chess960Enabled: true, identityTheftEnabled: true, identityTheftMode: 'append', diceChessEnabled: true },
-  { grasshopperEnabled: true }, { hiddenQueenEnabled: true }, { hiddenQueenEnabled: true, chess960Enabled: true }, { hiddenQueenEnabled: true, grasshopperEnabled: true }];
+  { grasshopperEnabled: true }, { hiddenQueenEnabled: true }, { hiddenQueenEnabled: true, chess960Enabled: true }, { hiddenQueenEnabled: true, grasshopperEnabled: true },
+  { grasshopperEnabled: true, diceChessEnabled: true }, { grasshopperEnabled: true, fogOfWarEnabled: true }, { grasshopperEnabled: true, chess960Enabled: true },
+  { grasshopperEnabled: true, identityTheftEnabled: true, identityTheftMode: 'steal' }, { grasshopperEnabled: true, identityTheftEnabled: true, identityTheftMode: 'append' },
+  { grasshopperEnabled: true, identityTheftEnabled: true, identityTheftMode: 'append', diceChessEnabled: true, chess960Enabled: true, fogOfWarEnabled: true },
+  { hiddenQueenEnabled: true, diceChessEnabled: true }, { hiddenQueenEnabled: true, fogOfWarEnabled: true },
+  { hiddenQueenEnabled: true, grasshopperEnabled: true, diceChessEnabled: true, fogOfWarEnabled: true, chess960Enabled: true }];
 let plies = 0;
 for (const v of combos) for (let g = 0; g < 12; g++) {
   const m = game(v), name = JSON.stringify(v);
@@ -132,8 +137,9 @@ console.log('Undo, draw, results');
 }
 console.log('Grasshopper');
 {
-  const m = game({ grasshopperEnabled: true, chess960Enabled: true, diceChessEnabled: true });
-  ok('goes alone', !m.s.variants.chess960Enabled && !m.s.variants.diceChessEnabled);
+  const c = cleanVariants({ grasshopperEnabled: true, hiddenQueenEnabled: true, draftEnabled: true, handAndBrainEnabled: true, identityTheftEnabled: true, diceChessEnabled: true });
+  ok('what makes no sense together is left out', !c.draftEnabled && !c.handAndBrainEnabled && !c.identityTheftEnabled && c.diceChessEnabled);
+  const m = game({ grasshopperEnabled: true });
   ok('no double step', say(m, 'w', 'e3e5') === 'illegal');
   ok('hops to the square behind the first piece', say(m, 'w', 'd2d4') === null && say(m, 'b', 'd7d4') === 'illegal' && say(m, 'b', 'd7d5') === null, m.pgn());
   ok('needs something to jump', say(m, 'w', 'd4d8') === 'illegal');
@@ -141,7 +147,7 @@ console.log('Grasshopper');
 }
 console.log('Hidden Queen');
 {
-  const m = game({ hiddenQueenEnabled: true, fogOfWarEnabled: true }, { wTime: 60, bTime: 60 });
+  const m = game({ hiddenQueenEnabled: true }, { wTime: 60, bTime: 60 });
   ok('no moves before both chose', !m.started && say(m, 'w', 'e2e4') === 'draft' && m.view('w', T).setup);
   ok('only my own pawns', m.hideQueen('w', 'e7', T) === 'not your pawn' && m.hideQueen('w', 'e1', T) === 'not your pawn' && m.hideQueen('w', '<b>', T) === 'bad square');
   ok('hidden', m.hideQueen('w', 'd2', T) === null && m.hideQueen('w', 'e2', T) === 'already hidden');
@@ -160,6 +166,11 @@ console.log('Hidden Queen');
   const m = game({ hiddenQueenEnabled: true }); m.hideQueen('w', 'e2', T); m.hideQueen('b', 'a7', T);
   line(m, 'e2e4 d7d6 e4e5 f7f6 e5f6 e8f7');   // f6 pawn would check along the file as a queen
   ok('a hidden queen gives no check and takes no king', !m.check && say(m, 'w', 'f6f7') === 'illegal' && m.s.moves.length === 6, m.pgn());
+  const f = game({ hiddenQueenEnabled: true, fogOfWarEnabled: true }); f.hideQueen('w', 'e2', T); f.hideQueen('b', 'a7', T);
+  const mine = f.view('w', T).fog, theirs = f.view('b', T).fog;
+  ok('in the fog only its owner is told where it is', mine.boards[0].queen === 52 && theirs.boards[0].queen === 8 && !JSON.stringify(theirs).includes('52,"last') && f.view('b', T).pgn === undefined);
+  line(f, 'e2e4 d7d6 e4e5 f7f6 e5f6 e8f7');
+  ok('and it may take the king while hidden', say(f, 'w', 'f6f7') === null && f.s.result?.why === 'king', f.pgn());
   ok('it may reach the last rank as a queen', say(m, 'w', 'f6h8') === 'illegal' && say(m, 'w', 'f6d8') === 'illegal');
 }
 {

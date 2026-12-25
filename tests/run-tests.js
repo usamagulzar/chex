@@ -149,6 +149,11 @@ console.log('Hidden Queen and Grasshopper');
   check('grasshopper game is replayed', sans(ctx), ['Gdd4', 'Gdd5', 'Gxd6']);
   run(ctx, `importPgn('[FEN "8/4P3/8/8/8/8/k7/4K3 w - - 0 1"]\\n1. e8=G *')`);
   check('promotion to a grasshopper', run(ctx, 'realBoard[0][4].type'), 'G');
+  run(ctx, `importPgn('[Variant "Grasshopper"]\\n[Variant "Identity Theft (append)"]\\n[FEN "4k3/8/8/3g4/8/2N5/8/4K3 w - - 0 1"]\\n1. Nxd5=NG *')`);
+  check('a knight that takes a grasshopper is both', run(ctx, 'realBoard[3][3].types.join("")') + sans(ctx), 'NGNxd5=NG');
+  run(ctx, `window.app = { gameState: 'analysis' }`);
+  run(ctx, `importPgn('[Variant "Identity Theft (steal)"]\\n[FEN "p3k3/8/1N6/8/8/8/8/4K3 w - - 0 1"]\\n1. Nxa8=Q *')`);
+  check('stealing a pawn on the last rank promotes', run(ctx, 'realBoard[0][0].type'), 'Q');
 }
 
 // --- Computer opponents ---

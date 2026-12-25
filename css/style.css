@@ -343,15 +343,6 @@ html[data-theme^="light"] .p-clock.clock-active { background: #1a1d22; color: #f
 .piece.dragging-active svg { transform: scale(1.12); filter: drop-shadow(0 6px 6px rgba(0, 0, 0, 0.35)); }
 .piece.flip-piece.dragging-active svg { transform: rotate(180deg) scale(1.12); }
 
-/* Identity Theft: second power shown as a badge */
-.piece-combo { position: relative; width: 100%; height: 100%; }
-.piece-combo > div { position: absolute; }
-.piece-combo > div:first-child { width: 88%; height: 88%; top: 0; left: 0; }
-.piece-combo > div:last-child { width: 48%; height: 48%; right: 0; bottom: 0; border-radius: 50%; background: #f7f7f5; box-shadow: 0 0 0 1.5px var(--accent-fill); }
-
-.secret-queen { position: absolute; right: 2%; top: 2%; width: 40%; height: 40%; display: grid; place-items: center; border-radius: 50%; background: var(--accent-fill); color: #fff; }
-.secret-queen .ic { width: 68%; height: 68%; }
-
 .coord {
   position: absolute; z-index: 1;
   font-size: max(9px, calc(var(--sq) * 0.145)); font-weight: 600; line-height: 1;

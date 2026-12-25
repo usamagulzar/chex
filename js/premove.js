@@ -127,7 +127,7 @@ Object.defineProperties(window.app, Object.getOwnPropertyDescriptors({
     const mv = legal.find(m => m.r === to.r && m.c === to.c);
     clearHints();
     if (!mv) return false;
-    if (!this.checkPromo(piece, to.r, to.c, mv)) this.execMove(from.r, from.c, to.r, to.c, mv);
+    if (!needsPromotion(board, from, to, mv)) this.execMove(from.r, from.c, to.r, to.c, mv);
     else if (autoQueen) this.execMove(from.r, from.c, to.r, to.c, mv, 'Q');
     else showPromo(piece.color, p => this.execMove(from.r, from.c, to.r, to.c, mv, p));
     return true;

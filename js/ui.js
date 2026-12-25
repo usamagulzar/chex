@@ -536,11 +536,13 @@ window.ui = {
       'identityTheftToggleOffline'
     ]);
 
-    // Hidden Queen goes with Chess960 and Grasshopper only, Grasshopper with Hidden Queen only
+    // What makes no sense together (server/src/match.js has the same list). In a draft you build your
+    // own army; the engine behind Hand and Brain knows neither grasshoppers nor hidden queens; and
+    // with stolen identities a hidden queen would stop being a pawn.
     for (const end of ['', 'Offline']) {
-      const others = ['diceChessToggle', 'fogOfWarToggle', 'draftModeToggle', 'identityTheftToggle', 'handAndBrainToggle'].map(id => id + end);
-      setupVariantExclusivity('hiddenQueenToggle' + end, others);
-      setupVariantExclusivity('grasshopperToggle' + end, [...others, 'chess960Toggle' + end]);
+      const off = names => names.map(n => n + 'Toggle' + end);
+      setupVariantExclusivity('hiddenQueenToggle' + end, off(['draftMode', 'handAndBrain', 'identityTheft']));
+      setupVariantExclusivity('grasshopperToggle' + end, off(['draftMode', 'handAndBrain']));
     }
   }
 };

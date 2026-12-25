@@ -170,13 +170,16 @@ A cooperative‑against‑the‑clock variant traditionally played in pairs; Che
 - To the opponent it is an ordinary pawn until it makes a move only a queen can make. From then on it is a queen.
 - While it is hidden it gives no check and cannot take the king with its queen moves.
 - If it is captured while hidden, the opponent isn't told. Both secrets are shown when the game ends.
-- Online, the server never sends the opponent the hidden square. Goes together with Chess960 and Grasshopper only.
+- Online, the server never sends the opponent the hidden square.
+- With Dice Chess the hidden queen counts as a pawn. In Fog of War it sees like a queen and, as nobody is told of a check there, may take the king while still hidden.
+- Goes together with Chess960, Grasshopper, Dice Chess and Fog of War.
 
 ### 8. Grasshopper
 
 - Each side starts with eight grasshoppers on its second rank and the pawns one rank further on.
 - A grasshopper moves along queen lines, but must jump over the first piece it meets, of either colour, and lands on the square right behind it, capturing an enemy there. With nothing to jump over it can't move.
 - Pawns have no double step, and may also promote to a grasshopper.
+- Goes together with everything except Draft Mode and Hand and Brain. In Chess960 only the back row is shuffled.
 
 ### Combining Variants
 

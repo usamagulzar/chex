@@ -388,10 +388,9 @@ if (reviewed !== undefined) {
           const pTypes = piece.types || [piece.type];
           if (pTypes.length > 1) {
             // Render composite compound layout
-            pe.innerHTML = this.generateCompositeSVG(piece.color, pTypes);
+            pe.innerHTML = mergedPiece(piece.color, pTypes);
           } else {
-            pe.innerHTML = SVG[piece.color + piece.type];
-            if (piece.hq && !secretQueen) pe.insertAdjacentHTML('beforeend', `<span class="secret-queen">${window.icon('crown')}</span>`);
+            pe.innerHTML = piece.hq && !secretQueen ? mergedPiece(piece.color, ['Q', 'P']) : SVG[piece.color + piece.type];
           }
           pe.dataset.p = piece.color + pTypes.join('');
           sq.appendChild(pe);
@@ -535,16 +534,6 @@ if (reviewed !== undefined) {
       anim.onfinish = anim.oncancel = () => ghost.remove();
     });
   },
-
-  generateCompositeSVG(color, types) {
-    // Renders primary piece slightly scaled with secondary piece badge
-    const p1 = SVG[color + types[0]];
-    const p2 = SVG[color + types[1]];
-    return `
-      <div class="piece-combo"><div>${p1}</div><div>${p2}</div></div>
-    `;
-  },
-
 
   renderBars() {
     // Hide active players dots on draft
@@ -1537,7 +1526,7 @@ if (window.variants && window.variants.diceChessEnabled) {
     types.forEach(t => {
       const btn = document.createElement('button');
       btn.className = 'pbtn sm';
-      btn.setAttribute('aria-label', { K: 'King', Q: 'Queen', R: 'Rook', B: 'Bishop', N: 'Knight', P: 'Pawn' }[t]);
+      btn.setAttribute('aria-label', { K: 'King', Q: 'Queen', R: 'Rook', B: 'Bishop', N: 'Knight', G: 'Grasshopper', P: 'Pawn' }[t]);
       btn.setAttribute('aria-pressed', 'false');
       btn.innerHTML = SVG[color + t];
       btn.dataset.type = t;
@@ -2132,7 +2121,7 @@ if (window.variants && window.variants.diceChessEnabled) {
         if (mv) {
           this._dropSquare = { r: endSq.r, c: endSq.c };
           const mp = board[dragStartSquare.r][dragStartSquare.c];
-          if (this.checkPromo(mp, endSq.r, endSq.c, mv)) {
+          if (needsPromotion(board, dragStartSquare, endSq, mv)) {
             showPromo(mp.color, p => this.execMove(dragStartSquare.r, dragStartSquare.c, endSq.r, endSq.c, mv, p));
           } else {
             clearHints();
@@ -2204,7 +2193,7 @@ if (window.variants && window.variants.diceChessEnabled) {
       const mv = legal.find(m => m.r === r && m.c === c);
       if (mv) {
         const mp = board[sr][sc];
-        if (this.checkPromo(mp, r, c, mv)) {
+        if (needsPromotion(board, selectedSquare, { r, c }, mv)) {
           showPromo(mp.color, p => this.execMove(sr, sc, r, c, mv, p));
           return;
         }
@@ -2236,26 +2225,6 @@ if (window.variants && window.variants.diceChessEnabled) {
     if (this.gameState !== 'playing') return true;
     if (this.botActive) return this.bot.myColor === turn;
     return !multi.active || multi.myColor === turn;
-  },
-
-  checkPromo(mp, r, c, mv) {
-    if (mv?.hq) return false;   // it already is a queen
-    const promoRank = mp.color === 'w' ? 0 : 7;
-    const target = board[r][c];
-    
-    // A pawn stealing a non-pawn's identity doesn't need to promote. It just became something better anyway.
-    const isStealCaptureOfNonPawn = target && target.type !== 'P' && window.variants.isIdentityTheftActive && window.variants.identityTheftMode === 'steal';
-    
-    if (mp.type === 'P' && r === promoRank && !isStealCaptureOfNonPawn) return true;
-    
-    // Steal-mode capture of a pawn on the promotion rank would leave the piece as an illegal P on rank 1 or 8.
-    // That breaks the universe. So we route it through normal promotion instead.
-    if (window.variants.isIdentityTheftActive && window.variants.identityTheftMode === 'steal') {
-      if (target && target.type === 'P' && r === promoRank) {
-        return true;
-      }
-    }
-    return false;
   },
 
   showHints(r, c) {

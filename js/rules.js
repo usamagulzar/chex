@@ -28,14 +28,14 @@ function gameRules(v, { timed = false } = {}) {
     'They move in queen directions.',
     'They must jump the first piece they meet.',
     'They land right behind it, and can capture.',
-    'Pawns move one square only.',
+    'Pawns start a step ahead: no double step.',
     'Pawns can promote to a grasshopper.'
   ]);
   add(v.hiddenQueenEnabled, 'Hidden Queen', 'crown', [
     'Secretly pick one pawn before move one.',
     'It can also move like a queen.',
     'A queen move reveals it.',
-    'Hidden, its queen moves give no check.',
+    !v.fogOfWarEnabled && 'Hidden, its queen moves give no check.',
     'Taken while hidden? They aren\'t told.',
     timed && 'The clock starts after both pick.'
   ]);
@@ -73,6 +73,12 @@ function gameRules(v, { timed = false } = {}) {
   if (v.draftEnabled && v.fogOfWarEnabled) mixed.push('Fog keeps the drafted armies hidden.');
   if (v.chess960Enabled && v.fogOfWarEnabled) mixed.push('You know their back row: it matches yours.');
   if (v.hiddenQueenEnabled && v.grasshopperEnabled) mixed.push('Two squares forward reveals the queen.');
+  if (v.hiddenQueenEnabled && v.diceChessEnabled) mixed.push('Hidden, your queen counts as a pawn on the dice.', 'Rolled a pawn? It can still move like a queen.');
+  if (v.hiddenQueenEnabled && v.fogOfWarEnabled) mixed.push('Your hidden queen sees as far as a queen.', 'Even hidden, it can take the king.');
+  if (v.grasshopperEnabled && v.fogOfWarEnabled) mixed.push('A grasshopper sees only where it can land.');
+  if (v.grasshopperEnabled && v.diceChessEnabled) mixed.push('Grasshoppers are a kind of piece on the dice.');
+  if (v.grasshopperEnabled && v.identityTheftEnabled) mixed.push(append ? 'Take a grasshopper to add its jump.' : 'Take a grasshopper, become a grasshopper.');
+  if (v.grasshopperEnabled && v.chess960Enabled) mixed.push('Only the back row is shuffled.');
   if (mixed.length) out.push({ title: 'Together', icon: 'plus', lines: mixed });
 
   out.push({ title: out.length ? 'Winning' : 'Standard chess', icon: 'trophy', lines: [

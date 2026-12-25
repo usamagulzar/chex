@@ -20,6 +20,28 @@ window.SVG = {
   'bP': `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 45 45"><path stroke="#000" stroke-linecap="round" stroke-width="1.5" d="M22.5 9a4 4 0 0 0-3.22 6.38 6.48 6.48 0 0 0-.87 10.65c-3 1.06-7.41 5.55-7.41 13.47h23c0-7.92-4.41-12.41-7.41-13.47a6.46 6.46 0 0 0-.87-10.65A4.01 4.01 0 0 0 22.5 9z"/></svg>`
 };
 
+// One piece with two powers: the second rises out of the first. Made from the pieces above, so
+// any pair works. The front one of two black pieces gets a light rim, or they would run together.
+const MERGE_FRONT = { Q: [4, 13.5, 0.82, 0.74], R: [4.5, 15.5, 0.8, 0.68], N: [4, 13, 0.82, 0.74], B: [4.5, 17, 0.8, 0.64], P: [1.8, 14.5, 0.92, 0.7] };
+const MERGE_BACK = { Q: [8.6, -2.5, 0.62], N: [8, -4.5, 0.66], B: [8.3, -2.5, 0.62], P: [8, -4, 0.64], G: [7.5, -2.5, 0.64] };
+const MERGE_ON_KNIGHT = { B: [9.5, -3, 0.6], P: [10.5, -4.5, 0.64], G: [9, -2.5, 0.62] };   // further right, off its nose
+const MERGE_ORDER = 'RNQBPG';    // the first of the two stands in front
+const mergedCache = {};
+function mergedPiece(color, types) {
+  // A queen with another strong piece is in front of it, but a hidden queen is a pawn wearing the queen
+  const [front, back] = types.includes('Q') ? (types.includes('P') ? ['P', 'Q'] : ['Q', types.find(t => t !== 'Q')])
+    : [...types].sort((a, b) => MERGE_ORDER.indexOf(a) - MERGE_ORDER.indexOf(b));
+  const key = color + front + back;
+  if (mergedCache[key]) return mergedCache[key];
+  const art = type => window.SVG[color + type].replace(/^<svg[^>]*>|<\/svg>$/g, '');
+  const place = ([x, y, sx, sy = sx]) => `transform="translate(${x} ${y}) scale(${sx} ${sy})"`;
+  const at = place(MERGE_FRONT[front]), body = art(front);
+  const rim = color === 'w' ? '' : `<g ${at} fill="#ececec" stroke="#ececec" stroke-width="4">${
+    body.replace(/ stroke-width="[^"]*"/g, '').replace(/(fill|stroke)="(#[^"]*|none)"/g, (all, what, how) => (what === 'fill' && how === 'none' ? all : `${what}="#ececec"`))}</g>`;
+  return mergedCache[key] = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 45 45"><g ${
+    place((front === 'N' && MERGE_ON_KNIGHT[back]) || MERGE_BACK[back])}>${art(back)}</g>${rim}<g ${at}>${body}</g></svg>`;
+}
+
 // Small UI icons used by the resign/abort button. Defined here so app.js
 // doesn't have to embed raw SVG strings in the middle of logic code.
 window.ICONS = {

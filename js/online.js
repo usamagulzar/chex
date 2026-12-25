@@ -99,10 +99,14 @@ Object.assign(window.app, {
     const f = m.fog, me = multi.myColor;
     if (f.startFen && !this.fogSetup) { importFen(f.startFen, true); this.fogSetup = { ...chess960Setup }; }
     const setup = this.fogSetup || { kingFile: 4, rookKFile: 7, rookQFile: 0 };
+    window.variants.hidingQueens = false;
     const states = f.boards.map((b, i) => ({
       board: [0, 1, 2, 3, 4, 5, 6, 7].map(r => [0, 1, 2, 3, 4, 5, 6, 7].map(c => {
         const ch = b.board[r * 8 + c], type = ch.toUpperCase();
-        return ch === '.' ? null : { color: ch === type ? 'w' : 'b', type, types: b.extra[r * 8 + c] ? b.extra[r * 8 + c].split('') : [type] };
+        if (ch === '.') return null;
+        const p = { color: ch === type ? 'w' : 'b', type, types: b.extra[r * 8 + c] ? b.extra[r * 8 + c].split('') : [type] };
+        if (b.queen === r * 8 + c) p.hq = true;   // my hidden one
+        return p;
       })),
       turn: i % 2 ? 'b' : 'w',
       castling: { wK: false, wQ: false, bK: false, bQ: false, [me + 'K']: f.castling.K, [me + 'Q']: f.castling.Q },

@@ -24,12 +24,10 @@ export function cleanVariants(v = {}) {
   for (const k of ['diceChessEnabled', 'fogOfWarEnabled', 'draftEnabled', 'identityTheftEnabled', 'handAndBrainEnabled', 'chess960Enabled',
     'hiddenQueenEnabled', 'grasshopperEnabled']) out[k] = v[k] === true;
   out.identityTheftMode = v.identityTheftMode === 'append' ? 'append' : 'steal';
-  if (out.chess960Enabled) out.draftEnabled = false;
-  // These two change what a pawn or the army is, so the others make no sense on top
-  if (out.grasshopperEnabled) out.chess960Enabled = false;
-  if (out.hiddenQueenEnabled || out.grasshopperEnabled) {
-    for (const k of ['diceChessEnabled', 'fogOfWarEnabled', 'draftEnabled', 'identityTheftEnabled', 'handAndBrainEnabled']) out[k] = false;
-  }
+  // What makes no sense together (js/ui.js says why, and doesn't let players choose it)
+  if (out.chess960Enabled || out.grasshopperEnabled || out.hiddenQueenEnabled) out.draftEnabled = false;
+  if (out.grasshopperEnabled || out.hiddenQueenEnabled) out.handAndBrainEnabled = false;
+  if (out.hiddenQueenEnabled) out.identityTheftEnabled = false;
   return out;
 }
 export function cleanClock(c = {}) {
@@ -129,7 +127,7 @@ export class Match {
     const flags = board[from.r][from.c]?.color === color && this.findMove(from, to, move.castle);
     if (!flags) return 'illegal';
 
-    const needsPromo = !flags.hq && this.needsPromotion(from, to);
+    const needsPromo = rules.needsPromotion(board, from, to, flags);
     if (needsPromo && !['Q', 'R', 'B', 'N', ...(s.variants.grasshopperEnabled ? ['G'] : [])].includes(move.promo)) return 'promotion missing';
     const promo = needsPromo ? move.promo : null;
 
@@ -155,15 +153,6 @@ export class Match {
     if (!this.finishIfOver(cap)) this.newTurn();
     this.touch();
     return null;
-  }
-
-  needsPromotion(from, to) {
-    const { rules } = this, v = rules.variants;
-    const p = rules.realBoard[from.r][from.c], target = rules.realBoard[to.r][to.c];
-    if (to.r !== (p.color === 'w' ? 0 : 7)) return false;
-    const steal = v.identityTheftEnabled && v.identityTheftMode === 'steal';
-    if (p.type === 'P' && !(steal && target && target.type !== 'P')) return true;
-    return !!(steal && p.type !== 'K' && target && target.type === 'P');
   }
 
   // Puts a move known to be legal on the board; the same bookkeeping as execMoveDirect in app.js
@@ -454,15 +443,16 @@ export class Match {
     for (const color of COLORS) {
       const seen = rules.getVisibleSquares(color);
       const extra = {};
-      let board = '';
+      let board = '', queen;
       rules.realBoard.forEach((row, r) => row.forEach((p, c) => {
         if (!p || !seen.has(`${r},${c}`)) { board += '.'; return; }
         board += p.color === 'w' ? p.type : p.type.toLowerCase();
+        if (p.hq && p.color === color) queen = idx(r, c);
         if (p.types.length > 1) extra[idx(r, c)] = p.types.join('');
       }));
       const lm = rules.lastMove;
       const last = lm && (rules.turn !== color || (seen.has(`${lm.from.r},${lm.from.c}`) && seen.has(`${lm.to.r},${lm.to.c}`))) ? lm : null;
-      this.fog[color].push({ board, extra, seen: [...seen].map(k => idx(+k[0], +k[2])), last });
+      this.fog[color].push({ board, extra, seen: [...seen].map(k => idx(+k[0], +k[2])), last, queen });
     }
   }
 

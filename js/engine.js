@@ -7,7 +7,10 @@ const GRASSHOPPER_FEN = 'rnbqkbnr/gggggggg/pppppppp/8/8/PPPPPPPP/GGGGGGGG/RNBQKB
 
 // The position a game with these variants starts from
 function startFenFor(v) {
-  return v.chess960Enabled ? generateChess960StartFen() : v.grasshopperEnabled ? GRASSHOPPER_FEN : INIT_FEN;
+  const fen = v.grasshopperEnabled ? GRASSHOPPER_FEN : INIT_FEN;
+  if (!v.chess960Enabled) return fen;
+  const back = generateChess960BackRank();
+  return fen.replace('rnbqkbnr', back.toLowerCase()).replace('RNBQKBNR', back);
 }
 
 // --- CHESS960 (FISCHER RANDOM) SETUP -----------------------------------------
@@ -379,10 +382,10 @@ function pseudoMoves(r, c, b, enPassantSquare, castlingRights) {
     ms = ms.concat(movesForPieceType(t, r, c, b, enPassantSquare, castlingRights, color));
   }
   // Hidden Queen: this pawn can also move like a queen, which gives it away (hq).
-  // It can't take the king that way: nobody was told they were in check.
+  // It can't take the king that way: nobody was told they were in check. In the fog nobody ever is.
   if (p.hq) {
     for (const m of movesForPieceType('Q', r, c, b, null, castlingRights, color)) {
-      if (b[m.r][m.c]?.type !== 'K' && !ms.some(x => x.r === m.r && x.c === m.c)) ms.push({ ...m, hq: true });
+      if ((b[m.r][m.c]?.type !== 'K' || window.variants.isFogOfWarActive) && !ms.some(x => x.r === m.r && x.c === m.c)) ms.push({ ...m, hq: true });
     }
   }
   const unique = [];
@@ -547,6 +550,18 @@ function markHiddenQueens(picks) {
   }
 }
 
+// Does this move end with choosing a new piece?
+function needsPromotion(b, from, to, flags) {
+  if (flags?.hq) return false;   // it already is a queen
+  const p = b[from.r][from.c], target = b[to.r][to.c], v = window.variants;
+  if (to.r !== (p.color === 'w' ? 0 : 7)) return false;
+  const steal = v.isIdentityTheftActive && v.identityTheftMode === 'steal';
+  // Stealing something better than a pawn replaces the promotion. Whoever steals a pawn here
+  // would be a pawn on the last rank, so that promotes too.
+  if (steal && target && p.type !== 'K') return target.type === 'P';
+  return p.type === 'P';
+}
+
 function squareToAlg(r, c) { return FILES[c] + (8 - r); }
 
 function moveToSAN(from, to, piece, cap, flags, bb, isMate, isChk, promo, enPassantSnapshot, castlingRightsSnapshot) {
@@ -582,6 +597,7 @@ function moveToSAN(from, to, piece, cap, flags, bb, isMate, isChk, promo, enPass
     }
     if (cap) s += 'x';
     s += squareToAlg(to.r, to.c);
+    if (promo) s += '=' + promo;   // Identity Theft: it stole a pawn on the last rank
   }
   return s + (isMate ? '#' : isChk ? '+' : '');
 }
@@ -833,7 +849,7 @@ function importPgn(pgnStr) {
         if (lastMv && comment.startsWith("Dice:")) {
           lastMv.dice = comment.substring(5).split(",").map(x => x.trim()).filter(Boolean);
         } else if (lastMv && comment.startsWith("Powers:")) {
-          lastMv.powers = comment.substring(7).split(",").map(x => x.trim()).filter(t => /^[PNBRQK]$/.test(t));
+          lastMv.powers = comment.substring(7).split(",").map(x => x.trim()).filter(t => /^[PNBRQKG]$/.test(t));
         }
         continue;
       }
@@ -870,7 +886,7 @@ function importPgn(pgnStr) {
       const move = parsedMv.san.replace(/[!?]+$/, "");
 
       // Identity Theft (append mode) writes the stolen identity as "=XY" at the end of the move
-      const idMatch = move.match(/=([QRBNP]{2})(?=[+#]?$)/);
+      const idMatch = move.match(/=([KQRBNPG]{2})(?=[+#]?$)/);
       const idCode = idMatch ? idMatch[1] : null;
       const move_ = idMatch ? move.replace(idMatch[0], '') : move;
 
@@ -893,7 +909,7 @@ function importPgn(pgnStr) {
         if (isCastleTok ? !rawFlags.castle : (destSq !== squareToAlg(mv.to.r, mv.to.c))) continue;
 
         // The move generator has no promotion moves; take the piece from the token
-        const isPromoSquare = piece.type === 'P' && !rawFlags.hq && (mv.to.r === 0 || mv.to.r === 7);
+        const isPromoSquare = needsPromotion(realBoard, mv.from, mv.to, rawFlags);
         const promo = isPromoSquare ? (promoLetter || null) : null;
 
         const bb = cloneBoard(realBoard);
@@ -969,7 +985,8 @@ function importPgn(pgnStr) {
 
         const histEntry = {
           // With a hidden queen only the server can tell check from mate
-          san: window.variants.hiddenQueenEnabled ? parsedMv.san : matched.san,
+          san: window.variants.hiddenQueenEnabled ? parsedMv.san
+            : idCode ? matched.san.replace(/[+#]*$/, tail => idMatch[0] + tail) : matched.san,   // keep the powers in the move list
           turn: prev,
           cap,
           dice: window.variants.diceChessEnabled ? [...window.variants.allowedDiceTypes] : null

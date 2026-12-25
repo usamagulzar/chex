@@ -38,6 +38,7 @@ Object.defineProperties(window.app, Object.getOwnPropertyDescriptors({
     markHiddenQueens(v.hiddenPicks);
     v.hidingQueens = false;
     if (window.timer.enabled) window.timer.start(turn);
+    if (v.diceChessEnabled) v.rollDice(turn);
   },
 
   // Online, while not both have chosen
