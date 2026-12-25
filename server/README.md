@@ -23,9 +23,9 @@ node server/test/server.test.mjs    # login, challenges, games, history (see the
 
 ## Put it online
 
-```sh
-npx wrangler deploy                 # a separate test address (chex-test.<account>.workers.dev)
-```
+Cloudflare watches the `cloudflare` branch on GitHub and uploads every push to the test
+address, https://chex-test.ugulzar-pk.workers.dev (Worker `chex-test` > Settings > Builds).
+By hand it is `npx wrangler deploy`.
 
 Google sign-in only works on addresses listed in the Firebase console under
 Authentication > Settings > Authorized domains.
