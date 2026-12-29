@@ -1,0 +1,300 @@
+u4QiL|5R2/8/8/4n1P1/4NpK1/4kP2/6P1/2r5 w - -|g4h5 c1h1|801|e7A
+gJXbx|4r3/p1p5/2pb4/1p6/3P4/2P1N1pk/PP1K4/6R1 b - -|d6f4 g1h1|801|e7A
+f4mFo|8/7p/4Nppk/b3p3/2K1P1P1/7r/3p4/3R4 b - -|h3g3 d1h1 g3h3 h1h3|801|e7B
+Wd90B|3rk3/pQp3p1/5q2/4p3/8/3P4/PPPNnPPr/R4R1K w - -|h1h2 f6h4|801|eA6
+QF9Pg|7r/p6p/2p3pn/4N1pk/3P4/4R3/2q2P1P/5K1R b - -|h8e8 e3h3|804|e7A
+BPNz2|8/8/3rp3/8/kppN4/4K3/8/1R6 b - -|c4c3 b1a1|805|e7A
+cQcy7|5rk1/1pQ1Npp1/2p3b1/8/2q1P3/4RK2/P7/8 b - -|g8h7 c7h2 g6h5 h2h5|806|e7B
+ZYT0x|2r3k1/1R4p1/7p/3p4/1Brn4/1K1R1P2/P4P1P/8 w - -|b3a4 c8a8 b7a7 a8a7|808|e7B
+IzTRf|2k5/pp3r2/2p1p3/3pP1p1/3P3B/2P1P3/PP2n1PK/4R3 w - -|h4g5 f7h7 g5h4 h7h4|810|e7B
+zmu00|6k1/Q1p3pp/2r1pr2/8/8/5P2/P3nBPq/2R2R1K w - -|h1h2 f6h6 f2h4 h6h4|811|eB6
+fG7ZK|6k1/3rRp1p/2B5/1P3Pp1/5r2/P1n5/6P1/6K1 w - -|e7d7 c3e2 g1h2 f4h4|811|e7B
+7HD0F|r6k/4Nqp1/3Q1p2/3P4/8/PK6/1P6/8 b - -|h8h7 d6h2 f7h5 h2h5|812|e7B
+Lluem|r7/pp2kpp1/2p1p1p1/4P3/2P1N3/8/PP2nPPr/3R1R1K w - -|h1h2 a8h8|813|e7A
+98K6n|2r1b1k1/pp5p/2p1P3/3n1r2/4N3/Bp4P1/PQ2P1KP/8 w - -|a2b3 d5e3 g2h3 f5h5|814|eB6
+dhfCm|r7/PN1k1p2/2p1p1b1/3p2B1/8/8/1PP1n1Pr/R4R1K w - -|h1h2 a8h8 g5h4 h8h4|815|eB6
+6y0Ga|r1b2r1k/1p2NppR/p7/4n3/4P3/6P1/PPP1B3/2KR4 b - -|h8h7 d1h1 c8h3 h1h3|816|eB6
+aevMV|4r3/pppb2k1/2np4/3Q4/3P4/2P5/PP1NnPPq/RN3R1K w - -|h1h2 e8h8 d5h5 h8h5|817|eB6
+rBbzr|1k1r4/ppp2R2/4p3/6p1/4p2P/2P1n1PK/PP5P/R7 w - -|h4g5 d8h8 f7h7 h8h7|819|e7B
+55pev|1r6/1p1k2p1/p3p1Q1/2Pp1n2/8/P7/4nPPq/1R3R1K w - -|h1h2 b8h8 g6h5 h8h5|819|e7B
+jJCyS|r1kq4/pp3p2/1b2pNp1/3pP3/N7/P7/1P1QnPPr/R4R1K w - -|h1h2 d8h8 f6h7 h8h7 d2h6 h7h6|820|eC6
+p7wRH|2r5/8/p4R2/1p4k1/8/P2P4/1BP1n1PK/8 w - -|c2c4 c8h8 f6h6 h8h6|820|e7B
+bEZp1|5rk1/5pp1/p1N5/1p3R2/4Pn2/3p4/PP1K1P2/8 b - -|f4e6 c6e7 g8h7 f5h5|825|e7B
+AkEKK|r3r3/1p3R2/pB6/1b1Pb3/4N1pk/P7/1P5P/3R2K1 b - -|e5b2 f7h7|827|eA6
+Jbor3|6k1/2pB2pp/p3pr2/b1P5/1pNP4/1Pn3P1/P5P1/R5K1 w - -|c4a5 c3e2 g1h2 f6h6|828|e7B
+WdPvE|r4rk1/2p2pp1/2N1bn2/p1p3P1/4P3/1PqP3P/P1P4K/R2Q1R2 b - -|f6d7 c6e7 g8h7 d1h5|828|eYB6
+BNa5V|1r6/1r6/2p1N1pk/2Pp4/8/1P6/8/2K3R1 b - -|b7b3 g1h1 b3h3 h1h3|829|e7B
+KLOMH|R1B5/4n2K/P2k2P1/r7/7P/8/8/8 w - -|g6g7 a5h5|830|e7A
+CpyxK|5k2/1R3p1p/4p2p/2NnPr2/3p4/P2P2P1/5K1P/8 w - -|f2g2 d5e3 g2h3 f5h5|830|e7B
+btzSR|6k1/5r2/R7/Pp2p1p1/1P2P3/2N1n1PK/4N3/8 w - -|a6b6 f7h7 b6h6 h7h6|830|e7B
+S1OYb|8/1p2p2k/p2pN1pB/3P4/1r6/1n4R1/1P3P2/6K1 b - -|h7h6 g3h3 b4h4 h3h4|832|e7B
+5Vxw8|8/1r6/8/R7/R3p3/3kn1PK/7P/8 w - -|a5e5 b7h7 e5h5 h7h5|833|e7B
+64Kvk|2k1r3/5p2/3R4/8/3p2P1/BP6/P3n1PK/8 w - -|a3b2 e8h8 d6h6 h8h6|837|e7B
+GvQ0C|5rk1/3B1pp1/2N1p3/3p2p1/3P4/1r2P1P1/3q1P1P/5QK1 b - -|d2c3 c6e7 g8h7 f1h3|837|e7B
+xcBui|r7/p2p1p1r/1pk2p1p/3p1N2/5P2/2R3P1/P1P4P/6K1 b - -|c6b7 f5d6 b7a6 c3a3|838|e7B
+Yjzmx|6k1/pp6/3Pp3/4b2p/5r2/5P2/P3nNPK/1R3R2 w - -|f2d3 f4h4|839|eJK78A
+xJc82|r3k2r/p1p2pp1/2Nnp3/3PR3/6P1/5PK1/P7/R7 b kq -|e8g8 c6e7 g8h7 a1h1|840|e7B
+4TrM4|r4rk1/pp1n1pp1/8/3NPP2/3p1R2/6Pp/PP5P/R5K1 b - -|d7e5 d5e7 g8h7 f4h4|842|e7B
+KwIf2|5rk1/5pp1/2N1p1p1/pp1p4/3P1R2/1P1K3P/r1P2PP1/8 b - -|a5a4 c6e7 g8h7 f4h4|842|e7B
+8E8dL|r4rk1/2p2pp1/2Nn4/p2P2p1/1p2P3/5R2/PP4BP/6K1 b - -|d6c4 c6e7 g8h7 f3h3|843|e7B
+Sqieu|6k1/pp6/6p1/1PB2r2/P2P4/2n5/6P1/R5K1 w - -|c5a7 c3e2 g1h2 f5h5|843|e7B
+OY1Kf|r4r1k/p1R1N1pR/3p4/8/P4P2/4n3/5q2/3Q3K b - -|h8h7 d1h5|843|eA6
+Ept4B|8/p4R2/7k/KP1nN1p1/3P4/2r5/P7/8 w - -|f7a7 c3a3|843|e7A
+HvYYv|r1b2r1k/1p2NppR/3p4/p1p5/P1PpP3/6P1/1PP2PP1/2KR4 b - -|h8h7 d1h1 c8h3 h1h3|844|e78B
+oBLlU|3r4/1R6/3r1p2/7p/kp1N3P/4PKP1/5P2/8 b - -|d8c8 b7a7 d6a6 a7a6|846|e7B
+9ix0g|2k2r2/ppp3p1/2np2p1/4p3/4Pnq1/2PPB2P/PP4P1/R5KR w - -|h3g4 f4e2 g1h2 f8h8 e3h6 h8h6|847|e7C
+atvEN|4r3/ppN2k2/6p1/5np1/8/2PP4/PP2nPPr/R4R1K w - -|h1h2 e8h8|848|e7A
+Y17l2|r4rk1/5pp1/p1N3p1/3P4/8/2P1R3/6PP/6K1 b - -|a6a5 c6e7 g8h7 e3h3|850|e7B
+4ojQ1|r7/pb2k1p1/1p2p1B1/2P5/8/4N3/P3nPPr/R4R1K w - -|h1h2 a8h8 g6h5 h8h5|851|eB6
+8E9QY|r4b1r/1p3ppp/p3bp2/k1pN4/2P5/3R2P1/PP2PPBP/2K4R b - -|b7b5 d3a3|851|eA6
+Ep1r3|6k1/pp3pp1/7p/2q5/8/2P1r1P1/PP1Qn1PK/R4N2 w - -|d2e3 c5h5|852|e7A
+UzTBr|r2q3k/ppp1N1pQ/1b1p4/4n1r1/4R3/1B5P/PP4P1/R6K b - -|h8h7 e4h4 g5h5 h4h5|852|eB6
+HntIa|8/8/6R1/R3p2p/P3k3/4n1PK/8/6r1 w - -|g6e6 g1h1|853|e78A
+ARDDk|8/pk1q4/1p6/5Np1/2RpP3/1P1P4/P3K3/8 b - -|d7h7 f5d6 b7a6 c4a4|853|e7B
+tDQrl|r4rk1/p4ppp/2pq4/8/3p4/PB1PnQPb/1BP4K/RN5R w - -|h2h3 d6h6 f3h5 h6h5|854|eB6
+5JInC|4R3/5R1k/p1nbN1r1/1p5r/3P4/2P4p/PP4P1/7K b - -|h7h6 e8h8|855|eA6
+E62p3|8/4Nppk/3p2b1/8/2r5/2P3P1/5K2/4R3 b - -|c4c3 e1h1 g6h5 h1h5|855|e78B
+Xl0dH|r3k2r/1p6/4pR2/p2pN1Bq/4P2P/1Q1P4/4n1P1/R5K1 w kq -|g1h2 h5h4 g5h4 h8h4|855|eB6L
+ImyTA|8/pp3kp1/2r5/5n1p/1P2N3/5P2/PPK3P1/R7 w - -|c2b3 f5d4 b3a4 c6a6|859|e7B
+FDN7C|4k3/R7/8/P3Nr2/1P1P4/2n5/6P1/6K1 w - -|a5a6 c3e2 g1h2 f5h5|859|e7B
+gohbw|1R6/N4pk1/1P3r2/4p3/6p1/4P3/6P1/2n3K1 w - -|b6b7 c1e2 g1h2 f6h6|859|e7B
+eeXjJ|5R2/1pN5/3p1kp1/3Pp3/5p2/7K/5qP1/5n2 b - -|f6g5 c7e6 g5h6 f8h8|860|e7B
+8jAzy|r4rk1/3n1pp1/p1Np4/1p1P3p/8/4B3/PPP3Pb/1K1R3R b - -|h2e5 c6e7 g8h7 h1h5|860|eYB6
+FFuvX|2r3k1/1p4pp/8/1N1P4/1K2P3/1P1n4/1B4PP/7R w - -|b4a3 c8a8 b5a7 a8a7|861|e7B
+GCoA1|7r/kp1N4/2p4p/2P3p1/2Q1P3/p6P/1q3PP1/6K1 b - -|a3a2 c4a4|862|e7A
+tKWpb|5rk1/p4pp1/1p4n1/1R1N4/P7/6rP/6P1/7K b - -|g6h4 d5e7 g8h7 b5h5|864|e7B
+KZTdJ|r7/p6p/1p1pN1pk/4b3/6K1/8/P1P5/5R2 b - -|a8e8 f1h1 e5h2 h1h2|865|e7B
+Y7EEm|8/8/4Nppk/3p4/3Pn1R1/r6P/6PK/8 b - -|f6f5 g4h4|865|e78A
+lFFKn|6R1/1p1kN3/3P1r2/2P5/p4n2/P7/6P1/6K1 w - -|g8b8 f4e2 g1h2 f6h6|865|e7B
+NZ5cU|5rk1/2b2pp1/1qN1p1p1/2p1P3/Q7/4P3/P5PP/5R1K b - -|b6b2 c6e7 g8h7 a4h4|866|e7B
+ooIZE|5rk1/p5p1/2Qp3p/4r3/2N3b1/8/PPP1nPPq/R3R2K w - -|h1h2 e5h5|866|eA6
+yCfPs|5rk1/1r1p1pp1/1p1P3p/2n2NQ1/4P3/R7/5PPP/3R3K b - -|h6g5 f5e7 g8h7 a3h3|867|e7B
+3de3m|8/p2k4/2p2pP1/1p1n1Pb1/5r2/1P3KN1/P7/4B1R1 w - -|f3g2 d5e3 g2h3 f4h4|867|e7B
+tA7tk|1r4k1/5pp1/4p2p/3p4/8/rP1nPN2/K5PP/3R1R2 w - -|a2a3 b8a8|867|e7A
+Bc7ik|2kr4/ppp2pp1/8/8/4P1p1/P7/1PP1nPPr/R3NR1K w - -|h1h2 d8h8|867|e7A
+ixirm|2r3k1/R5pp/1r6/2Np1p2/3PpPn1/1P2P2P/4n1PK/R4N2 w - -|h3g4 b6h6|868|e8A6
+WvoDu|8/pp4Q1/1k6/8/3n1r1P/8/PP4P1/6K1 w - -|h4h5 d4e2 g1h2 f4h4|869|e7B
+cmbyx|r1b2rk1/1p3pp1/p7/3N1pp1/2p5/5R2/PPP2PPP/4R1K1 b - -|c8e6 d5e7 g8h7 f3h3|869|e7B
+QYBAL|3r1r1k/p2qN1pR/1p1P1p2/4n3/3Q4/1P6/PB3PPP/6K1 b - -|h8h7 d4h4|869|eA6
+1WE6W|rk6/1p3ppp/2n1p3/2NpPn2/3P4/1P4P1/2R1BPKP/8 b - -|c6d4 c5d7 b8a7 c2a2|869|e7B
+mHtuG|3rnr1k/1p2NppR/q1b5/2P3Q1/1B6/2P5/P4PPP/R5K1 b - -|h8h7 g5h4|870|eA6
+Ewj47|k7/1p4pp/p4r2/3R4/2n5/2N3P1/PP4KP/8 w - -|d5d7 c4e3 g2h3 f6h6|870|e7B
+jKpzt|3k4/2R3R1/1p3r2/8/5n2/1P6/P5P1/6K1 w - -|c7a7 f4e2 g1h2 f6h6|870|e7B
+fAt4Q|8/ppp1R3/3p1r2/3k4/2nP4/2P3P1/P1P3KP/8 w - -|e7c7 c4e3 g2h3 f6h6|871|e7B
+yhYDz|8/1p2p1kp/p2p2p1/8/3N4/2r5/P1P5/2K2R2 b - -|c3c4 d4e6 g7h6 f1h1 c4h4 h1h4|871|e7C
+gNebf|1k5r/1pp5/1P6/4N3/3n3p/8/6PK/2R5 b - -|c7b6 e5d7 b8a7 c1a1|872|e7B
+NvPKO|5k2/1p4p1/1R1Np1P1/8/4Pr2/2n5/6P1/6K1 w - -|b6b7 c3e2 g1h2 f4h4|874|e7B
+i8uTQ|5rk1/pp3pp1/8/3NPR2/2r1n3/8/6KP/8 b - -|c4d4 d5e7 g8h7 f5h5|874|e7B
+DqQQR|r6k/ppp2Qbp/6r1/4p3/4Np2/2P2P2/PP1Bn1Pq/3R1R1K w - -|h1h2 g6h6 f7h5 h6h5|874|eB6
+xKuGt|r4rk1/pbp2pp1/np1p3p/5NP1/4P3/P1qP4/2P1Q2P/2KR1B1R b - -|h6g5 f5e7 g8h7 e2h5|875|eYB6
+1I7Rc|5rk1/p4pp1/8/4pN2/2p1P3/2qr3P/P3Q1P1/5R1K b - -|d3d2 f5e7 g8h7 e2h5|875|e7B
+CRuSa|3r1rk1/1p2N1p1/8/p1p2bR1/2P1p3/8/PPK1B3/8 b - -|g8h7 g5h5|875|e7A
+Q5fbv|1r3rk1/5pp1/pp1p4/n2N1R2/P1p1P1p1/4b3/1PP3K1/4R3 b - -|e3c5 d5e7 g8h7 f5h5|877|eY8B6
+LA14H|1R6/6pk/2R4p/6r1/2p5/2P5/PP2n1PK/8 w - -|c6c4 g5h5 c4h4 h5h4|877|e7B
+w98mz|3rbr1k/3qN1pQ/pp6/5p2/3N4/4R3/PPP3PP/R5K1 b - -|h8h7 e3h3 e8h5 h3h5|878|eB6
+ENlT3|rnb2rk1/1pp2pp1/8/p1p2N2/2n2R2/P3P3/1P4PP/R1B3K1 b - -|c4e5 f5e7 g8h7 f4h4|878|eYB6
+EDP51|8/p7/1b2N1pk/1K6/1P6/P6r/6r1/5R2 b - -|h3a3 f1h1 g2h2 h1h2 a3h3 h2h3|878|e7C
+8mNLa|k1r5/P3Rp2/8/5rB1/8/8/1P6/RK3n2 w - -|g5h4 f1d2 b1a2 f5a5|879|e7B
+35jXV|r5rk/pp3p2/3p1pq1/4p3/P3P1p1/2PpPQP1/1P1Nn1RK/R2B4 w - -|f3f5 g6h6 f5h5 h6h5|879|eB6
+lpDZl|5rk1/p4pp1/8/1p3Np1/8/2r3P1/5PK1/5R2 b - -|b5b4 f5e7 g8h7 f1h1|880|e7B
+gwEz4|2r2r1k/pp2NppQ/3p4/8/2n2P2/2P5/PPP3P1/1K1R4 b - -|h8h7 d1h1|881|e7A
+pWEHH|r4rk1/p1p2pp1/2N5/1p1R3p/4n3/P5P1/1PP2PP1/R5K1 b - -|a7a6 c6e7 g8h7 d5h5|881|e7YB
+yRdfE|6k1/Qp4pp/5r2/2N2p2/1P2p3/P1Pr4/4nPPq/2R2R1K w - -|h1h2 f6h6|884|e8A6
+ULfHL|r1b1k3/pp2pp2/2r5/8/5Q2/6P1/qP1nPPBP/K6R w q -|a1a2 c6a6 f4a4 a6a4|885|eB6
+I8d7b|5rk1/5pp1/p2p3p/1p1Np1R1/4P3/1P2KPP1/2r5/3R4 b - -|h6g5 d5e7 g8h7 d1h1 c2h2 h1h2|886|e7C
+kYP7L|6R1/kpp5/p7/8/3P4/1P3QP1/P1q1n1P1/5RK1 w - -|g1h2 c2h7 f3h5 h7h5|887|e7FB
+2XvSx|r4r1k/ppp1NppR/3pn3/nP6/3P1P2/P7/B5K1/R7 b - -|h8h7 a1h1|888|eA6
+nDby4|r7/pR2Nppk/n7/8/3r4/3b1P2/P5K1/2R5 b - -|d4c4 c1h1 c4h4 h1h4|890|eB6
+0DZlM|8/4Q1pk/6r1/4R3/4Pp2/5P2/PP2n1Pq/5R1K w - -|h1h2 g6h6 e5h5 h6h5 e7h4 h5h4|891|e7C
+C9DJ3|r2k1r2/p7/bp2pPQ1/3p4/8/P2N4/1P2nPPq/2R2R1K w - -|h1h2 f8h8 g6h5 h8h5|891|eB6
+tcPKy|r2q4/pQp2k2/3pbPp1/6B1/8/8/P1PNn1Pr/4R2K w - -|h1h2 d8h8 g5h4 h8h4|891|eB6
+CilvV|2N2rk1/5pp1/p3p1p1/1p1b4/1q6/P5Q1/1P3PPP/2R3K1 b - -|b4b2 c8e7 g8h7 g3h4|892|e7B
+9eYIs|8/5r1p/4N1pk/p2R4/Pp3P2/3R2b1/r5P1/5K2 b - -|g3f4 d3h3|893|e7A
+lYb2S|5rk1/pp3pp1/8/2pNn1P1/4P2n/2P5/PP4B1/2KR4 b - -|h4g2 d5e7 g8h7 d1h1 g2h4 h1h4|893|e7C
+hGmvC|R7/2r1n1k1/4N1p1/5n2/8/5b2/5P1K/4R3 b - -|g7h6 a8h8|893|eA6
+5foy3|1r3rk1/pBpb1pp1/3pn3/3Nq1p1/3bP3/8/PB3PPP/R2Q1R1K b - -|d4b2 d5e7 g8h7 d1h5|894|eYB6
+9Y3lz|8/4kp2/5r2/4p3/6R1/1Bn1b3/2P2PP1/6K1 w - -|f2e3 c3e2 g1h2 f6h6 g4h4 h6h4|895|e7C
+gVpjZ|8/5P2/5r2/6R1/1kp2n2/8/6P1/3R2K1 w - -|g5g7 f4e2 g1h2 f6h6|895|e7B
+fPmx5|q4r1k/pb2NppQ/6n1/8/1P2P3/R7/2P2PPP/4K2R b K -|h8h7 a3h3 g6h4 h3h4|896|eB6
+hTDVU|1k2r1r1/1p6/1p6/3nN2p/2RP4/1P4P1/P4P1P/6K1 b - -|h5h4 e5d7 b8a7 c4a4|897|e7B
+EgFnc|r4rk1/2p2pp1/2N1p3/p5P1/4p3/1pR5/5P1P/6K1 b - -|a5a4 c6e7 g8h7 c3h3|897|e7B
+PfEpN|r4rk1/1p3pp1/3p4/1p1Np1p1/4P3/5R2/PP5P/7K b - -|a8a2 d5e7 g8h7 f3h3|897|e7B
+QSslk|5n2/7k/5r2/3RN1p1/3P4/2n1P1P1/6P1/6K1 w - -|d5d8 c3e2 g1h2 f6h6|898|e7B
+lM1Ju|8/8/p7/5r2/5nR1/2k5/6P1/3R2K1 w - -|d1a1 f4e2 g1h2 f5h5 g4h4 h5h4|898|e7C
+UAMoW|r2q1r2/pp3pk1/2bp2pp/4p3/5n2/2P1BB2/PP3PP1/R4RKQ w - -|f3c6 f4e2 g1h2 d8h4|899|eYB6
+UVhdM|6nr/p7/kp1NpBpp/2b1P3/5R2/5P2/PP3P1P/6K1 b - -|g8f6 f4a4|899|e7A
+iv3qV|4r3/8/8/8/6R1/2k2P2/2P1n1PK/2R5 w - -|c1e1 e8h8 g4h4 h8h4|899|e7B
+Yu7Hp|3r1rk1/pp3pp1/8/3Np1q1/4P3/7P/PP5p/1B1QR2K b - -|g5g3 d5e7 g8h7 d1h5|899|eB6
+aj7fH|8/p3Nppk/4p1b1/3p2P1/3Q4/P1P2PK1/2r5/2r5 b - -|c2c3 d4h4 g6h5 h4h5|899|e7B
+HYPYA|8/2r5/3k2p1/1R4Pn/6N1/4N3/1P1n3P/1K6 w - -|b1a2 c7a7 b5a5 a7a5|900|e7B
+zgXCb|5rkb/2p4R/6p1/1q1Pp1P1/P3P3/5P2/KP1n4/7R w - -|a4b5 f8a8|901|e7A
+9kvV2|5rk1/5pp1/8/1R1N4/4P2p/3RnP1P/4r3/7K b - -|e3f1 d5e7 g8h7 b5h5|901|e7B
+aGiv1|3r4/5pk1/1pR4p/1P3r2/5n2/8/6P1/3R2K1 w - -|d1d8 f4e2 g1h2 f5h5|901|e7B
+iecXH|r7/1Q4pk/p5p1/P4r2/3n4/8/2P3P1/R5K1 w - -|b7a8 d4e2 g1h2 f5h5|902|e7B
+H0KAW|1k2r3/1pp4p/1P3pp1/2Nn4/4p3/8/6PP/2R3K1 b - -|c7b6 c5d7 b8a7 c1a1|902|e7B
+aXJ0x|6k1/7p/3pNr2/2pPp1b1/P1P1P3/4n1PK/4Q3/R7 w - -|e6g5 f6h6 e2h5 h6h5|903|e7B
+nzRuO|3r4/6k1/2pp4/4pB2/p1P1P3/PnN1nPP1/1P4K1/3R3R w - -|g2h3 d8h8 f5h7 h8h7|904|eB6
+aE14S|6k1/1p3p2/p2p2p1/3P1r2/1P1Q1n2/2P5/1P4P1/6K1 w - -|d4b6 f4e2 g1h2 f5h5|905|e7B
+IQ4r3|5r2/8/pR6/1p1k4/3P4/1PP1n1P1/P1R3K1/8 w - -|g2h3 f8h8 b6h6 h8h6|905|e7B
+Ww3N1|6r1/2p5/4PR2/1p1k4/7B/6P1/1P1n4/1K6 w - -|b1a2 g8a8|905|e7A
+8lUu6|7k/p6p/3Q2p1/1pp1q3/4P3/2N1n1P1/P1P3KP/3R1r2 w - -|g2h3 e5h5|905|e7A
+i8Wns|8/3qB3/4p3/1Pp5/2k1nPPK/7P/6Q1/8 w - -|e7g5 d7h7 g5h6 h7h6|906|e7B
+VTcxW|r4rk1/pppn1pp1/3p4/3NpP2/2B1P1R1/3P3P/PbP3P1/R6K b - -|b2a1 d5e7 g8h7 g4h4|906|eYB6
+K2NhB|5r2/4k3/2bp4/8/PQ3n2/2P3N1/1P4P1/6K1 w - -|g3e4 f4e2 g1h2 f8h8|906|e7B
+NOoZF|6k1/1p4pp/p4r2/3P4/3n4/4N1P1/P5P1/R5K1 w - -|a1b1 d4e2 g1h2 f6h6|907|e7B
+NpRDI|1r3rk1/5pp1/8/4PN2/1p2R3/8/7P/6K1 b - -|b4b3 f5e7 g8h7 e4h4|907|e7B
+SqrzS|r5r1/3qp3/pp1pN1pk/2pP3p/P3P1Q1/2N3b1/RPP3P1/3K1R2 b - -|h5g4 f1h1 g3h2 h1h2|907|eB6
+XVnBF|5r2/pp2Nppk/2p3b1/4P3/6P1/1P6/1PP2R2/2K5 b - -|g6e4 f2h2|907|e7A
+uH5FK|3r1r1k/pp2N1pR/1bp2p2/2q5/4PPP1/P4BP1/1P2b1K1/1R6 b - -|h8h7 b1h1 c5h5 h1h5|907|eB6
+JO5y1|4r3/pQ3pk1/2R3p1/4P3/5P2/P3n1PK/1P5P/3r4 w - -|e5e6 e8h8|907|e7A
+V6sp5|3r4/pp3N1k/3P1R2/2p5/4n1P1/6K1/PP2r3/5R2 w - -|g3h4 e2h2|907|e78A
+615Z9|r4rk1/3n1pp1/2p5/4pNP1/4n3/1B2P3/1KP5/6R1 b - -|a8b8 f5e7 g8h7 g1h1|907|eB6
+56DtY|r7/pp3pk1/1b6/P2N4/1p2N3/8/4nPPr/R4R1K w - -|h1h2 a8h8|908|eA6
+AjICc|3r1rk1/5pp1/p2p3p/1p1R1N2/2p1n3/2P1P2P/PP4P1/4R1K1 b - -|h6h5 f5e7 g8h7 d5h5|908|eI7YB
+xesBS|5rk1/2n2pp1/8/p4N2/6K1/1P6/P3r3/5R2 b - -|e2a2 f5e7 g8h7 f1h1 a2h2 h1h2|908|e7C
+EcNNg|4kr2/6Q1/4p3/1r1pP3/1NnP4/2P3P1/6KP/8 w - -|g7c7 c4e3 g2h3 f8h8 c7h7 h8h7|909|e7C
+AKQsd|r4rk1/pR1n1pp1/3p4/3Np1p1/2Pp4/P2P2P1/4PPK1/5R2 b - -|d7c5 d5e7 g8h7 f1h1|909|e7B
+ael9I|r4rk1/p4pp1/2Np4/8/Q1P2Kp1/P2P1p2/4qP2/3R4 b - -|e2f2 c6e7 g8h7 d1h1 f2h2 h1h2|909|e7C
+jgiBT|r2k1r2/p1pp2p1/1p6/4Pn2/3P4/2P3P1/PP4K1/RN3BR1 w - -|f1d3 f5e3 g2h3 f8h8 d3h7 h8h7|909|eC6
+99du3|5k2/pp3p1P/1q5r/4p1Q1/8/8/PP2nPPK/1B3R2 w - -|g5h6 b6h6|910|e7SA
+CK8Ei|3r3r/4Nppk/5n2/2pp4/8/6P1/P4KP1/4RR2 b - -|d8a8 f1h1 f6h5 h1h5|911|e7B
+NUYVY|r4r1k/1p2N1pR/3p4/8/3RP3/pP2Q3/P1P2q2/2K5 b - -|h8h7 e3h3 f2h4 h3h4|912|e7B
+vCN6h|r4rk1/ppp2pp1/3p3p/2nNp1P1/2B1P3/3P4/PPP2PP1/1K1R4 b - -|h6g5 d5e7 g8h7 d1h1|912|e7B
+Skcd2|3r1rk1/pp3pp1/8/3NR3/5P2/3R4/PP3n1K/8 b - -|f2d3 d5e7 g8h7 e5h5|912|e7B
+ocWrQ|2r2rk1/p4pp1/8/1B1N1R2/P2P4/1n6/1P6/6K1 b - -|b3d4 d5e7 g8h7 f5h5|912|e7FB
+0BprF|8/1p5p/p3N1pk/3K4/Pr6/4r3/8/6R1 b - -|b4a4 g1h1 e3h3 h1h3 a4h4 h3h4|912|e7C
+gNROk|r4r1k/pp1nNppR/8/8/8/2Pp4/Pq4PP/3RQ2K b - -|h8h7 e1h4|913|eA6
+omKZX|3r1r2/pp4kp/4N1p1/8/8/4p3/PP3bR1/7K b - -|g7h6 g2h2 f2h4 h2h4|913|e7B
+fVpTz|r5k1/4p1b1/1q4Q1/pp1pP3/3n1r2/PN6/1P4P1/RB1R2K1 w - -|g6b6 d4e2 g1h2 f4h4|914|eB6
+rgcAg|5rk1/3b1pp1/3p4/2pNp1P1/4n1R1/7P/1p5K/1r6 b - -|e4d2 d5e7 g8h7 g4h4|914|e7B
+gn7PX|8/4N1pk/1p4p1/2n5/2PKP3/r7/8/6R1 b - -|a3a2 g1h1 a2h2 h1h2|914|e7B
+aL2l1|1r3rk1/p4pp1/3p4/3N3p/2P5/5q2/P1PK1b2/5R1R b - -|f3g2 d5e7 g8h7 h1h5|914|eB6
+tYmwR|8/1pp1N1pk/1p2n3/1r6/3pP1P1/6K1/2P2R2/8 b - -|b5b2 f2h2|915|e7A
+xFkID|r4rk1/2p2pp1/2N5/8/R7/1PbPP3/2P5/2KR4 b - -|a8a4 c6e7 g8h7 d1h1 a4h4 h1h4|916|e7C
+lSA0R|r4rk1/pp3pp1/2pp4/1P3Np1/2P1P3/P3N2P/4QK2/2q5 b - -|c1a3 f5e7 g8h7 e2h5|916|e7B
+EZsBO|1r3rk1/5pp1/2N3p1/1pB5/1p3P2/b2q1R2/6PP/4R1K1 b - -|d3d2 c6e7 g8h7 f3h3|916|eB6
+vtVs6|r4rk1/ppp2pp1/3p4/5N2/4P3/2Pn1R2/PP4PP/R5K1 b - -|d3e5 f5e7 g8h7 f3h3|916|e7B
+VXqHj|B1k2r2/2p5/p7/1p6/3n2q1/P6P/1PP3P1/RN4K1 w - -|h3g4 d4e2 g1h2 f8h8|917|e7B
+abVdF|5r1k/6pp/1Q6/2p2p2/P2r1q2/2NP3P/1PPn4/1K1R3R w - -|b1a2 d4a4 c3a4 f4a4|917|eB6
+SuO9E|r7/5pk1/8/PR1RP3/8/2P1nPPK/8/8 w - -|d5d6 a8h8 d6h6 h8h6|918|e7B
+NnNMW|r1b1nr1k/ppp1NppR/3p4/4P3/2B2P2/8/PPP2q2/2K3R1 b - -|h8h7 g1h1 c8h3 h1h3 f2h4 h3h4|918|eC6
+i4gM5|5rk1/pp3pp1/6p1/3N4/3PP3/3bR3/pPrN2P1/R5K1 b - -|c2d2 d5e7 g8h7 e3h3|918|e7B
+se3fY|1k6/1p3pp1/3n2b1/1pNr3p/7P/4P1P1/5PB1/2R3K1 b - -|d5d2 c5d7 b8a7 c1a1 d2a2 a1a2|919|e7C
+GRR6g|1k6/1p6/4p2p/2Np1p2/3Pn3/4P1P1/3r1PKP/2R5 b - -|e4f2 c5d7 b8a7 c1a1 d2a2 a1a2|919|e78C
+Zj5Hq|r4rk1/ppp2pp1/3p3p/3Np1R1/2BnP3/3P4/PPP2P2/1K1R4 b - -|h6g5 d5e7 g8h7 d1h1|919|e7B
+skwCB|r4rk1/p4pp1/1p6/4bN2/8/4P3/P2B1K2/1R6 b - -|a8d8 f5e7 g8h7 b1h1 e5h2 h1h2|919|e7C
+sxUhl|r1b2r1k/1p1pNppQ/p1n5/q2Nb3/5p2/P2R4/1PP2PPP/2K2B1R b - -|h8h7 d3h3|919|eA6
+NEeX4|r1q2r2/3nNppk/1p2p3/1B6/P1P5/4R3/5PPP/6K1 b - -|c8c5 e3h3 c5h5 h3h5|919|eB6
+btx8F|5r2/ppp1N1pk/2b5/4n3/2PBp1q1/5p2/P4Q2/1R3K2 b - -|e5d3 f2h2 g4h3 h2h3|919|e8B6
+97T4W|5rk1/1p1n1pp1/p7/3N1p2/3PN2p/4P1P1/1P2KP1R/8 b - -|f5e4 d5e7 g8h7 h2h4|919|e7B
+ROQdD|8/5rkp/2p2pp1/1pN2b2/1P6/P4P2/1PQ1nq2/K2R4 b - -|f5c2 c5e6 g7h6 d1h1 f2h2 h1h2|919|e7C
+3LxS5|2r1b3/pp2p1kp/2n3p1/1B2n3/5N2/4K3/PPP4r/5R2 b - -|h2c2 f4e6 g7h6 f1h1 c2h2 h1h2|920|eC6
+vfeQS|5rk1/2R1npp1/4p3/1p1pN2p/1p1P3P/5PP1/rP1nN3/K3R3 w - -|a1a2 f8a8 c7a7 a8a7|920|e8B6
+4ZGDO|8/3R4/R4p2/3p1kp1/3P1r2/2n5/6P1/6K1 w - -|d7d6 c3e2 g1h2 f4h4|920|e7B
+l6yKU|8/R7/3p1b2/2pP2k1/4N1p1/3B1r1p/8/4K3 b - -|g5h4 a7h7|920|e78A
+TMHS5|2r2rk1/1p3pp1/p2p4/3N1p2/3Pn3/3R4/PPP2PPP/R5K1 b - -|c8c2 d5e7 g8h7 d3h3|920|e7B
+25cID|r6r/pQ6/1p1pk3/5p2/5P2/8/PRP1n1PP/5R1K w - -|f1e1 h8h2 h1h2 a8h8 b7h7 h8h7|921|eN7CL
+WZVqJ|r4rk1/pp3pp1/2n5/3N4/3Q1P1p/8/PP4P1/6KR b - -|c6d4 d5e7 g8h7 h1h4|921|e7B
+7joNL|2b1k2r/5pp1/2N5/p1pR4/4p3/2q3Pp/P4P1K/5N2 b k -|e8g8 c6e7 g8h7 d5h5|922|e7B
+Vn0aJ|2r5/8/2pkp3/3p4/1p1PnPP1/1P4K1/2R5/7R w - -|g3h4 c8h8|922|e7A
+d7IxB|3r1rk1/1p3pp1/p1pp3p/5NN1/P3P3/2PP4/1P3qP1/R2Q3K b - -|h6g5 f5e7 g8h7 d1h5|922|e7YB
+wEzDz|r4rk1/pp3pp1/8/3N2p1/2P5/P5P1/1P2P1K1/3R4 b - -|a7a6 d5e7 g8h7 d1h1|924|e7B
+FQpvt|5rk1/5pp1/p7/1p1R1N2/1P5p/P1P1r2P/6P1/5K2 b - -|e3c3 f5e7 g8h7 d5h5|924|e7B
+K3Fpb|2R2bk1/3R4/4p3/p2pP3/3n1r2/1P1P4/P5P1/6K1 w - -|d7a7 d4e2 g1h2 f4h4|924|e78B
+TOVGr|r4rk1/5pp1/p7/1pp1PNp1/P1B5/3R4/1P3PPP/6K1 b - -|b5c4 f5e7 g8h7 d3h3|925|e7B
+rB5Fs|1r3rk1/5pp1/p2p1b2/3R1N1p/1pP2P2/1P5P/P5P1/R1B4K b - -|f6a1 f5e7 g8h7 d5h5|925|eI7YB
+I8sSU|1k6/1p5p/8/4Np2/5K2/r5P1/6r1/2R5 b - -|a3g3 e5d7 b8a7 c1a1 g2a2 a1a2 g3a3 a2a3|926|e7D
+P6rP4|5rk1/5pp1/3p4/3Np3/2P1n1p1/6P1/1B3bK1/5R2 b - -|f2g3 d5e7 g8h7 f1h1 g3h2 h1h2|927|e7C
+n3pmw|r4rk1/pp1n1pp1/1q1p4/3P1Np1/4P3/6P1/PP5P/R2Q1B1K b - -|d7e5 f5e7 g8h7 d1h5|927|eYB6
+qs1QM|3r3k/pp4pp/4br1P/6R1/5p2/8/P3nPP1/Q5KR w - -|g1h2 f6h6 g5h5 h6h5|927|eB6
+72AkA|3r1r1k/ppp1N1pQ/2b2p2/4nP2/8/6R1/PPP1NqPP/3R3K b - -|h8h7 g3h3 f2h4 h3h4|927|eB6
+mHRH1|5r2/2N3k1/6p1/1p4p1/2pn4/3B4/PP4P1/R5K1 w - -|d3e4 d4e2 g1h2 f8h8|928|e7B
+HCBPG|r4rk1/pp3pp1/2p3p1/3N2P1/1b2nP2/5R2/PPPB3P/R5K1 b - -|b4d2 d5e7 g8h7 f3h3|930|eB6
+hQwte|5rk1/5pp1/3p4/p2NnP2/3b3q/3P3P/1r4P1/2RQ1R1K b - -|h4g3 d5e7 g8h7 d1h5|931|eB6
+1oHSx|6k1/8/p1p1p3/2PpN3/3P1r2/1Pn5/P5P1/3R2K1 w - -|d1a1 c3e2 g1h2 f4h4|931|e7B
+fSo1J|1r5k/1b1qN1rR/p2p1B2/8/4P3/5P2/1PP3P1/1K1R4 b - -|h8h7 d1h1 d7h3 h1h3|933|eB6
+2VA3h|r4rk1/pbp2pp1/2pp3p/5NQ1/4P3/6R1/P1P2PPP/bN4K1 b - -|h6g5 f5e7 g8h7 g3h3|933|eB6
+zKm7X|1r2k2r/3n1pp1/1qN1p3/6Q1/1p2p1PP/pP1P4/P3N3/1KR5 b k -|e8g8 c6e7 g8h7 g5h5|934|eYB6
+huEW8|1R3b2/1p3r2/3p2k1/N1p1p3/2P2nP1/3P4/1P4P1/3R2K1 w - -|a5b7 f4e2 g1h2 f7h7|935|e7B
+TQ3iY|8/p4p2/1p5k/2p4P/3n1r2/8/QP3KP1/8 w - -|f2g1 d4e2 g1h2 f4h4|935|e7B
+fH27A|5r2/3R4/8/N7/P2nk3/6P1/6P1/6K1 w - -|a5c4 d4e2 g1h2 f8h8 d7h7 h8h7|935|e7C
+LEwiO|r1b2rk1/pp1nNpp1/8/4P2q/8/4P3/PP3P2/2R1KB1R b K -|g8h7 h1h5|936|eSA6
+LX7Xu|2r5/q7/4N1pk/2p2pb1/8/2P2P2/1P3PK1/4R3 b - -|g5f6 e1h1 f6h4 h1h4|936|e7B
+Nbj40|r4rk1/1p3pp1/p6p/2p1PNB1/8/2P2Q2/qP4PP/5RK1 b - -|h6g5 f5e7 g8h7 f3h5|936|e7B
+jIwaM|2r5/8/5R2/3Np1k1/KP1nP2p/5P2/6P1/8 w - -|f6f7 c8a8 f7a7 a8a7|937|e7B
+0NZd6|5rk1/1p3pp1/1q1p3p/3PpNP1/B3P3/P4P2/1P6/1K1R4 b - -|h6g5 f5e7 g8h7 d1h1|939|e7B
+Kvibo|3q1r2/p1p1Nppk/3n4/1r2Q3/4R3/4B3/P1P2PPP/R5K1 b - -|b5e5 e4h4 e5h5 h4h5|941|eB6
+Rh44G|5rk1/3b1pp1/3p3p/3N1PQ1/r3P3/6R1/2p3PP/2R3K1 b - -|h6g5 d5e7 g8h7 g3h3|942|e7B
+s2wBJ|6k1/R6p/3N2p1/4p3/3nPr2/8/PP4P1/6K1 w - -|a2a4 d4e2 g1h2 f4h4|942|e7B
+QwaXs|2r2rk1/pp3pp1/8/3N1R2/3P4/6KP/PP6/8 b - -|c8c2 d5e7 g8h7 f5h5|944|e7B
+gykvC|r4rk1/p4pp1/n1p5/1p2PN1q/2p2R1p/P6P/1P2Q1P1/3R2K1 b - -|h5e2 f5e7 g8h7 f4h4 e2h5 h4h5|944|eYC6
+e2e55|8/6kp/6p1/8/pp1N4/8/6r1/K4R2 b - -|b4b3 d4e6 g7h6 f1h1 g2h2 h1h2|946|e7C
+IEL8U|6r1/8/4k3/2R5/7R/1P1P4/2P1n1PK/8 w - -|h4a4 g8h8 c5h5 h8h5 a4h4 h5h4|947|e7C
+909gk|r4rk1/1b3pp1/p2b4/2pp1N2/5P2/2P2R2/PP4P1/1R5K b - -|d6c7 f5e7 g8h7 f3h3|947|eB6
+mvlvq|4k3/7R/p7/1p2pr2/1P1n2p1/P5P1/6P1/3R2K1 w - -|h7g7 d4e2 g1h2 f5h5|948|e78B
+pxWg3|4r3/6R1/1k2p3/1p2P3/3P4/8/PP2nPP1/2R3K1 w - -|g1h2 e8h8 g7h7 h8h7|949|e7B
+frznz|r4rk1/ppp2pp1/8/q2N3p/4P3/3P4/PPP3PP/2KQ3R b - -|a5a2 d5e7 g8h7 d1h5|949|e7YB
+M34ad|5rk1/5pp1/2Np4/3Pp3/Pp6/2b2R2/2r3PP/5R1K b - -|c2d2 c6e7 g8h7 f3h3|951|e7B
+FcZPT|r4rk1/3n1pp1/q1NNp1p1/p1PQ4/1p1P4/4R3/PP3PPP/3R2K1 b - -|e6d5 c6e7 g8h7 e3h3|951|eB6
+RwXbI|8/pp3q2/1kp5/3p1P1K/3PnQP1/2P4P/PP6/8 w - -|h5h4 f7h7 f4h6 h7h6|952|e7B
+Hmpmo|2b2rk1/1p3pp1/p7/3NQ2p/2q5/7P/PP3PP1/4R2K b - -|c8e6 d5e7 g8h7 e5h5|952|e78B
+Dt0fB|r6k/p1R1NppR/1p1rp3/8/5Q2/8/P1P1bPPP/1qB3K1 b - -|h8h7 f4h4 e2h5 h4h5|952|eB6
+3hTI0|r4rk1/1p1n1pp1/p1p5/3ppNp1/4P3/1P1PPR2/1PP3PP/R5K1 b - -|d5e4 f5e7 g8h7 f3h3|953|e7B
+1i7t2|8/3N1pk1/4p1p1/1P1nP2p/KPQ2P1P/6P1/8/4q3 w - -|a4a5 e1a1 c4a2 a1a2|954|e78B
+Fwlcu|1k5r/ppp2pQp/8/2P1p3/2q4P/P7/4nPP1/3R2KR w - -|g1h2 c4h4|956|e7A
+fFBTN|5rk1/pp1n1pp1/6p1/3N4/3P4/5R2/PPP1r1PP/3R2K1 b - -|e2c2 d5e7 g8h7 f3h3|956|e7B
+yuHdG|8/p3k3/8/2N2R1p/P1P1P3/1P2n1P1/6K1/1r6 w - -|g2h3 b1h1|958|e7A
+GIvvE|r4rk1/2qn1pp1/2ppb2p/1p2pNN1/p3P3/P2P3P/BPP2PP1/R2QR1K1 b - -|h6g5 f5e7 g8h7 d1h5|959|eYB6
+QRuIq|b4r2/3P4/p6R/P7/3nP3/2k5/6P1/3R2K1 w - -|h6d6 d4e2 g1h2 f8h8 d6h6 h8h6|959|e7C
+zvgCL|3q3k/p6p/6p1/8/5R2/1Q2B3/P3n1PK/b7 w - -|f4f7 d8h4|959|e7A
+2tLO5|r4rk1/pb3pp1/1bN2q2/8/2R5/5Q2/P5PP/1R5K b - -|f6f3 c6e7 g8h7 c4h4 f3h5 h4h5|960|eC6
+T8Wr2|6r1/2R3pp/kp1N1n2/1p6/8/3n2PK/5r1P/7R b - -|g7g5 h1a1 f2a2 a1a2|960|eB6
+dWvOK|5rk1/5pp1/8/3N1Rnp/2p5/2Pr4/P5PP/R5K1 b - -|g5e4 d5e7 g8h7 f5h5|960|e7B
+eKwEz|r7/pk3q2/1ppN1b1r/4B2p/6b1/5R2/PPP3PP/5RK1 b - -|b7a6 f3a3|960|eA6
+GPxsB|5R2/pp6/2n1p3/3p2p1/3P2k1/2P2N1r/PP3K2/8 b - -|c6e7 f3e5 g4h5 f8h8|961|e7B
+q8KYK|1r3rk1/5pp1/8/2Q2N2/4B2p/4P3/P2q1nPP/5RK1 b - -|f2e4 f5e7 g8h7 c5h5|961|eB6
+OAImy|r4rk1/1p3pp1/p1pb4/3p1Np1/1P1P4/P4R2/5PPP/4R1K1 b - -|d6f4 f5e7 g8h7 f3h3|961|e7B
+P6XSh|8/1p2R2p/p2p1Np1/k1pP2P1/P1Pn1r2/8/1P4P1/6K1 w - -|e7b7 d4e2 g1h2 f4h4|961|e78B
+FtjZs|r4rk1/5pp1/p5n1/1p3N2/8/P2R1R2/KPP5/7q b - -|g6e5 f5e7 g8h7 f3h3 h1h3 d3h3|961|eFC6
+5C9jC|3r1r2/4Nppk/8/p2pR1p1/1p3R2/2n2P1P/P5P1/6K1 b - -|f7f6 f4h4 g5h4 e5h5|965|e7BL
+b82zz|r4rk1/pp2Npp1/4b3/2p2q2/1b5n/1B2B3/PPP2P2/2K4R b - -|g8h7 h1h4 f5h5 h4h5|965|eSB6
+CmAkJ|3Q2k1/p4r1p/6p1/2Np4/3b4/2q2P2/P7/7K b - -|g8g7 c5e6 g7h6 d8h4|967|e7B
+dyfxs|r3nr1k/ppp1NppR/8/4p1P1/8/8/PPP2PP1/2KR4 b - -|h8h7 d1h1|968|e7A
+MuHT3|2r2r1k/p3NppR/1p6/4R3/1n4P1/5P2/PP4q1/1K1Q4 b - -|h8h7 e5h5|969|eA6
+U6BRo|rq3r2/6kp/pp2N1p1/2p5/3p3n/P2Pn1QP/BPP5/R1K4R b - -|g7h6 g3h4|970|eSA6
+TjLkG|r4rk1/5pp1/1p6/1PppPN2/6P1/1PP3K1/8/4R3 b - -|a8a3 f5e7 g8h7 e1h1|970|e7B
+X8xM9|3Q4/6k1/2p3r1/pp1p4/3Pp3/4n1PK/PP2P3/8 w - -|d8a5 g6h6|971|e7A
+pvSyp|3r4/pp2N1pk/2p1p3/K3P3/3P3r/P7/8/3R4 b - -|h4d4 d1h1 d4h4 h1h4|971|e7B
+E2kvJ|6r1/1p6/p6R/8/P2N4/2Pkn1PK/1P6/6R1 w - -|h6b6 g8h8 b6h6 h8h6|971|e7B
+VIZHg|5rk1/p4pp1/1p1p4/n4N2/q3PPP1/P2p1R1p/7P/6K1 b - -|d3d2 f5e7 g8h7 f3h3|971|e7B
+9fQdh|1k5r/1p2pR2/5N1p/6p1/2QP4/6P1/P1p2KPP/1q6 b - -|c2c1q f6d7 b8a7 c4a4|972|e7B
+5nq5m|r1b2rk1/b1np1pp1/2p5/pp3N2/N3PP2/P4R2/1PP3BP/3R3K b - -|b5a4 f5e7 g8h7 f3h3|973|eB6
+STvAt|3r1rk1/p1pq1pp1/1pN3p1/8/2Q5/2P1P3/PP1p1P1P/3K2R1 b - -|d7d3 c6e7 g8h7 c4h4|977|e7YB
+Rqso0|5rk1/ppp2pp1/2N5/3N2Pn/7Q/8/Pq1b1P2/6K1 b - -|b7c6 d5e7 g8h7 h4h5|978|e7B
+MGjDL|6Bk/2p4p/5q1r/5p2/8/P6Q/4nPPK/R4R2 w - -|h3h6 f6h6|979|e7S8A
+2CMvZ|2r5/7p/4NRpk/3p2P1/1R2n3/2r5/6KP/8 b - -|e4g5 b4h4|979|e7A
+JgWSp|5rk1/5pp1/R7/2R2N1p/8/P4nKP/3r2P1/8 b - -|f3e1 f5e7 g8h7 c5h5|979|eI7B
+oSOWi|3r4/4N1pk/p5N1/6P1/3Pn3/4K3/b1p5/R7 b - -|e4g5 a1h1 g5h3 h1h3|980|e7B
+9PvGJ|5r2/R7/2p5/1k1p4/N7/6P1/PPn4P/7K w - -|h1g2 c2e3 g2h3 f8h8 a7h7 h8h7|980|e7C
+y3rid|5rk1/4Nqp1/1p6/p1p1R1Q1/2P2r1p/3P1P1P/1P4P1/n6K b - -|g8h7 g5h5 f7h5 e5h5|982|e8B6
+28ahg|8/p7/4p1k1/1P1pP1r1/P1p1n1NK/8/2P5/R4R2 w - -|a1e1 g5h5|985|e7A
+kgxzA|1k6/1p4pp/8/4N3/2R1bP2/8/Pr4PP/6K1 b - -|e4g2 e5d7 b8a7 c4a4|986|e7B
+xke0Y|1r6/1p6/5k2/R4B2/4P3/P2Pn1PK/1P6/8 w - -|a5b5 b8h8 f5h7 h8h7 b5h5 h7h5|986|e7C
+J5qSw|1r3rk1/5pp1/p7/2pN4/1q2P3/8/1P2Q2P/1K4R1 b - -|b4d4 d5e7 g8h7 e2h5|986|e78B
+EHPqe|5rk1/5pp1/2Nn4/8/6q1/8/5R2/1B3K2 b - -|d6e4 c6e7 g8h7 f2h2 g4h3 h2h3|986|e7CG
+1057D|8/pk3Np1/1p6/6p1/3K1nP1/5P1r/2R5/8 b - -|h3f3 f7d6 b7a6 c2a2 f3a3 a2a3|988|e7C
+vYYDy|8/1R6/6p1/7p/6r1/1p3K2/k2N4/8 b - -|b3b2 b7a7 g4a4 a7a4|989|e7B
+o0Xdw|4r2k/pp4p1/7p/3R4/4BP2/P2Qn1PK/6P1/4q3 w - -|d5d8 e1h1|990|e7A
+su5D2|r4rk1/pp3pp1/3p4/3Nn3/2P1P3/6P1/PP2BR2/4K3 b - -|a8c8 d5e7 g8h7 f2h2|990|e7FB
+i9hCR|4r1k1/p2R1ppp/1p6/4q3/4P3/PQ2BP2/4n1PK/2R5 w - -|f3f4 e5h5|991|eA6
+JbxXV|r1b2r2/p3Nppk/8/1pR3p1/5R2/1P6/6PP/7K b - -|f7f6 f4h4 g5h4 c5h5|991|e7BL
+ZRnZL|5r2/1pp5/4k1p1/NP1p4/P2R4/4P3/4n1Pr/R6K w - -|h1h2 f8h8 d4h4 h8h4|993|e7B
+zg2ZU|R7/p1k2r2/1p6/2p5/3nr3/5P2/P1P3P1/1R4K1 w - -|f3e4 d4e2 g1h2 f7h7|993|e7B
+apTSn|1r6/R4r2/6pk/KP1n4/P6P/4P3/8/8 w - -|a7f7 b8a8 f7a7 a8a7|993|e78B
+fNlBp|r4rk1/ppp1Npp1/3p4/6R1/2B5/6q1/PP4PP/n5K1 b - -|g8h7 g5h5|995|eA6
+dYPCo|r1b2rk1/ppp2pp1/3p4/3Np3/2BnP2p/P7/1PP2qP1/R1KQ3R b - -|f2g2 d5e7 g8h7 h1h4|995|eYB6
+qULS6|r4rk1/1R3pp1/2Np4/8/1PP1P3/3P4/1PK1Qp2/6q1 b - -|f2f1q c6e7 g8h7 e2h5|997|eB6
+bjCSK|8/1p3kpQ/p3p2p/2q4r/2r2P2/4nBPK/PP1R3P/R7 w - -|f3h5 c5h5|998|eA6
+OKtSZ|r1b5/p1p1Q1p1/1p4k1/3PprB1/3n4/3P4/PPP3P1/R5KR w - -|g5e3 d4e2 g1h2 f5h5 e7h4 h5h4|999|eYC6
+OfExA|8/pk3N1r/1p4K1/8/2R5/8/2p5/8 b - -|h7h2 f7d6 b7a6 c4a4|999|e7B
+gzYDh|r4rk1/p4pp1/1p6/n2R1N2/8/4P2p/PP4P1/2R3K1 b - -|a8d8 f5e7 g8h7 d5h5|999|e7B

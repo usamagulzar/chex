@@ -161,6 +161,9 @@ try {
   await sleep(300);
   let h = await get('history', N.pass);
   ok('saved online', h.games.length === 1 && h.games[0].id === hid && h.games[0].pgn.includes('Qh4#') && h.games[0].myColor === 'w' && h.games[0].winner === 'b', h);
+  ok('progress: nothing yet, not for guests', (await get('progress', N.pass)).data === null && (await get('progress', B.pass)).error === 'login');
+  await post('progress', { rating: 1234, seen: ['a'] }, N.pass); ok('progress: kept', (await get('progress', N.pass)).data.rating === 1234);
+  ok('progress: rubbish is refused', (await post('progress', { rating: 'x' }, N.pass)).ok === false && (await get('progress', N.pass)).data.rating === 1234);
   ok('guests have none', (await get('history', B.pass)).error === 'login');
   const mine = { id: 'game_123456', date: 1000, pgn: '1. e4', white: 'You', black: 'Hina', result: 'Draw', variant: 'Standard', variants: {}, bot: { name: 'Hina', rating: 1500 } };
   ok('upload', (await post('history', { games: [mine, { id: hid, date: 5, pgn: 'fake' }, { id: 'x' }, null] }, N.pass)).saved.length === 2);

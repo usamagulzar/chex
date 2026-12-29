@@ -256,5 +256,46 @@ console.log('Opening names');
   check('review: accuracy is the average of the moves', run(ctx, `(() => { const g = [0, 0, 0.05, 0].map(cost => ({ cost, grade: 'good' })); return gameAccuracy(g); })()`), { w: 74.5, b: 100 });
 }
 
+// --- Puzzles, progress, imported games, training ---
+{
+  const { mergeProgress, freshProgress, dayStreak, newRating } = require('../js/progress.js');
+  const { bandOf, readPuzzles, THEME_NAMES } = require('../js/puzzles.js');
+  const { fromChessCom, gameMatches } = require('../js/games.js');
+  const { knightMoves } = require('../js/train.js');
+  const day = n => new Date(2026, 11, n, 9);
+  check('progress: days in a row, today still open', dayStreak({ '2026-12-28': 2, '2026-12-27': 1, '2026-12-25': 4 }, day(29)), 2);
+  check('progress: a missed day ends the streak', dayStreak({ '2026-12-26': 2 }, day(29)), 0);
+  check('progress: rating goes up for a harder puzzle', newRating(1000, 1400, true, 50) > 1015 && newRating(1000, 1400, false, 50) >= 998, true);
+  const a = { ...freshProgress(), at: 1, rating: 1100, days: { x: 3 }, best: { rush3: 9 }, seen: ['1', '2'], missed: [{ id: '2' }, { id: '3' }], themes: { fork: [3, 4] } };
+  const b = { ...freshProgress(), at: 2, rating: 1200, days: { x: 1, y: 2 }, best: { rush3: 5 }, seen: ['3'], missed: [], themes: { fork: [1, 2], pin: [1, 1] } };
+  const m = mergeProgress(a, b);
+  check('progress: two devices put together', [m.rating, m.days, m.best.rush3, m.seen, m.missed.map(p => p.id), m.themes], [1200, { x: 3, y: 2 }, 9, ['1', '2', '3'], ['2'], { fork: [3, 4], pin: [1, 1] }]);
+  check('progress: the order does not matter', mergeProgress(b, a), m);
+
+  const dir = path.join(root, 'data/puzzles'), index = JSON.parse(fs.readFileSync(path.join(dir, 'index.json')));
+  check('puzzles: every theme has puzzles', Object.keys(THEME_NAMES).filter(t => !index.counts[t]?.some(Boolean)), []);
+  let wrong = 0, bad = 0;
+  const ctx = sandbox();
+  for (const [theme, counts] of Object.entries(index.counts)) counts.forEach((n, band) => {
+    if (!n) return;
+    const list = readPuzzles(fs.readFileSync(path.join(dir, `${theme}-${band}.txt`), 'utf8'), index.codes);
+    if (list.length !== n || list.some(p => bandOf(p.rating) !== band || (theme !== 'mix' && !p.themes.includes(theme)))) wrong++;
+    // One puzzle of each file played through: every move must be legal here
+    ctx.p = list[Math.floor(n / 2)];
+    if (!run(ctx, `(() => { importFen(p.fen + ' 0 1', true); let b = cloneBoard(realBoard), t = turn, ep = enPassantSquare, cas = { ...castling };
+      return p.moves.every(u => { const at = s => ({ r: 8 - s[1], c: 'abcdefgh'.indexOf(s[0]) }), f = at(u.slice(0, 2)), to = at(u.slice(2, 4));
+        const mv = allLegalMoves(t, b, ep, cas, true).find(m => m.from.r === f.r && m.from.c === f.c && m.to.r === to.r && m.to.c === to.c);
+        if (!mv) return false;
+        b = applyMv(b, f, to, mv.flags, u[4] ? u[4].toUpperCase() : null); ep = mv.flags.dp ? { r: (f.r + to.r) / 2, c: f.c } : null; t = t === 'w' ? 'b' : 'w'; return true; }); })()`)) bad++;
+  });
+  check('puzzles: files hold what they say', wrong, 0);
+  check('puzzles: solutions are legal', bad, 0);
+
+  const g = fromChessCom({ url: 'u', pgn: 'x', time_class: 'blitz', time_control: '180+2', end_time: 1, eco: 'https://www.chess.com/openings/Sicilian-Defense-2.Nf3-d6', white: { username: 'Ann', rating: 900, result: 'resigned' }, black: { username: 'Bob', rating: 950, result: 'win' } }, 'ann');
+  check('games: a Chess.com game', [g.mine, g.result, g.them.name, g.clock, g.opening], ['w', 'loss', 'Bob', '3+2', 'Sicilian Defense']);
+  check('games: filters', [gameMatches(g, { result: 'loss', time: 'blitz', text: 'sicil' }), gameMatches(g, { side: 'b' })], [true, false]);
+  check('training: knight routes', [knightMoves('a1', 'b3'), knightMoves('a1', 'h8'), knightMoves('a1', 'b2')], [1, 6, 4]);
+}
+
 console.log(`\n${passes} passed, ${failures} failed`);
 process.exit(failures ? 1 : 0);

@@ -2,7 +2,7 @@
 // only /api/* comes here.
 import { claimName, guestStillNamed, loginWithGoogle, makePass, newGuest, readPass } from './login.js';
 import { measureNear, nearTable } from './near.js';
-import { deleteGame, freeNumbers, readHistory, starGame, uploadGames } from './store.js';
+import { deleteGame, freeNumbers, readHistory, readProgress, saveProgress, starGame, uploadGames } from './store.js';
 export { Game } from './game.js';
 export { Lobby } from './lobby.js';
 
@@ -98,5 +98,7 @@ async function handle(request, env, ctx) {
     await deleteGame(env, me.uid, String((await body(request)).id));
     return json({ ok: true });
   }
+  if (path === 'progress' && method === 'GET') return json({ data: await readProgress(env, me.uid) });
+  if (path === 'progress' && method === 'POST') return json({ ok: await saveProgress(env, me.uid, await body(request)) });
   return json({ error: 'not found' }, 404);
 }

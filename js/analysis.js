@@ -31,9 +31,15 @@ window.analysis = {
 
   pendingFen: null,
 
+  lines: [],       // the best lines, for the analysis board: { cp or mate from White's side, pv, depth }
+  wanted: 1,
+
   analyze(fen) {
-    if (this.currentFen === fen) return;
+    const wanted = window.app.gameState === 'analysis' ? 3 : 1;
+    if (this.currentFen === fen && this.wanted === wanted) return;
     this.currentFen = fen;
+    this.wanted = wanted;
+    this.lines = [];
 
     if (!this.worker) this.init();
     if (!this.worker) return;
@@ -50,6 +56,7 @@ window.analysis = {
       this.worker.postMessage('stop');
     } else {
       this.active = true;
+      this.worker.postMessage(`setoption name MultiPV value ${this.wanted}`);
       this.worker.postMessage(`position fen ${fen}`);
       this.worker.postMessage(`go depth ${this.MAX_DEPTH}`);
     }
@@ -84,6 +91,14 @@ window.analysis = {
 
       // Ignore aspiration window bounds (these cause wild inaccurate evaluation jumps)
       if (line.includes('upperbound') || line.includes('lowerbound')) return;
+
+      const nth = +(line.match(/ multipv (\d+)/)?.[1] || 1), pv = line.match(/ pv (.+)$/);
+      if (this.wanted > 1 && pv && depth >= 6) {
+        const [, kind, n] = line.match(/score (cp|mate) (-?\d+)/);
+        this.lines[nth - 1] = { [kind]: n * (this.currentFen.split(' ')[1] === 'w' ? 1 : -1), pv: pv[1].split(' '), depth };
+        window.analysisBoard.linesChanged();
+      }
+      if (nth > 1) return;
 
       const cpMatch = line.match(/score cp (-?\d+)/);
       const mateMatch = line.match(/score mate (-?\d+)/);
@@ -120,6 +135,7 @@ window.analysis = {
         const fenToAnalyze = this.pendingFen;
         this.pendingFen = null;
         this.active = true;
+        this.worker.postMessage(`setoption name MultiPV value ${this.wanted}`);
         this.worker.postMessage(`position fen ${fenToAnalyze}`);
         this.worker.postMessage(`go depth ${this.MAX_DEPTH}`);
       }

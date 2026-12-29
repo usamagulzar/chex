@@ -66,6 +66,7 @@ window.auth = {
     }
     multi.peerId = me.name;
     window.ui.syncAuthUI();
+    window.progress.use(this.googleUID);
     if (this.isAuthenticated) window.historyStorage.sync();
   },
 

@@ -65,6 +65,12 @@ There is no build step, no bundler, and no framework. The entire client ships as
 | **Premoves & Openings** | Queue your reply during the opponent's turn, and see the name of the opening as you play |
 | **Analysis** | Embedded Stockfish 19 (Lite) WebAssembly engine: evaluation bar and best-move arrow |
 | **Game review** | Every move graded from Brilliant to Blunder, accuracy, a graph, key moves and Retry, all in the browser (`js/review.js` runs the engine, `js/grade.js` holds the rules) |
+| **Review any game** | Fetch your games from Chess.com or Lichess and filter them by month, result, speed, colour, opponent and opening, or paste a PGN or FEN (`js/games.js`) |
+| **Analysis board** | Three engine lines, named book moves, own side lines, a board editor, and playing on against the AI from any position (`js/analysis-board.js`) |
+| **Puzzles** | 135,812 puzzles from the open Lichess database in 61 themes and 10 strengths, with a rating, a daily puzzle, 3 and 5 minute rush, streak mode and a list of mistakes to retry (`js/puzzles.js`) |
+| **Famous games** | 37 famous games to solve at their key moment, replay as the winner, or review, and 6 classic studies |
+| **Training** | 91 opening lines to learn by heart, 18 endgames against Stockfish, finding squares and knight routes against the clock (`js/train.js`) |
+| **Progress** | Rating curve, day streak, activity, strongest and weakest themes; follows your account to every device (`js/progress.js`) |
 | **Game History** | Full move list, PGN generation with variant tagging, and a review mode to step back through any completed or in‑progress game |
 | **Clocks & Timers** | Configurable time controls with per‑player clocks |
 | **Sound & Visuals** | Move/capture/check audio cues, custom SVG piece sets, animated arrows, and a fully responsive board that scales to any viewport |
@@ -238,6 +244,10 @@ chex/
 │   ├── audio.js                # Sound effects
 │   ├── auth.js                # Guest and Google sign-in
 │   ├── engine.js               # Core legal-move chess engine + Chess960 setup
+│   ├── home.js                 # Home, back button, progress page
+│   ├── games.js                # Games from Chess.com, Lichess or a PGN; famous games
+│   ├── puzzles.js, train.js    # Puzzles; openings, endgames, board vision
+│   ├── task.js, progress.js    # What puzzles and training share; what is solved and learned
 │   ├── history.js              # Move history & PGN generation
 │   ├── multiplayer.js          # Connection to the server
 │   ├── stockfish-19-lite-single.js   # Stockfish engine (WASM loader)
@@ -247,6 +257,7 @@ chex/
 │   ├── timer.js                # Game clocks / time controls
 │   ├── ui.js                    # DOM/UI glue and interaction handling
 │   └── variants.js              # All six game variants (see above)
+├── data/                        # Openings, famous games, opening lines, puzzles (tools/ builds them)
 ├── index.html                  # Application entry point
 ├── manifest.json                # PWA manifest
 ├── offline.html                 # Offline fallback page
@@ -315,8 +326,6 @@ The server's tests are described in [`server/README.md`](server/README.md).
 
 ## 🗺 Roadmap
 
-- [ ] Puzzle / tactics trainer mode
-- [ ] Player statistics
 - [ ] Spectator mode for in‑progress online games
 - [ ] Additional variants (e.g., King of the Hill, Atomic)
 - [ ] Localization / multi‑language support
@@ -332,6 +341,7 @@ Contributions are welcome and appreciated. Please read [`CONTRIBUTING.md`](CONTR
 - **[Stockfish](https://stockfishchess.org/)** — the open‑source chess engine powering all analysis features.
 - **[Firebase](https://firebase.google.com/)** — Google sign‑in.
 - **[Cloudflare](https://www.cloudflare.com/)** — hosting and online play.
+- **[Lichess](https://database.lichess.org/)** — the puzzle database (CC0). Chess.com and Lichess also offer the public game archives that Review reads.
 - **[Lucide](https://lucide.dev/)** — interface icons.
 - **Special thanks to Muhammad Faizan Ali** *(BSCS @ SEECS, Class of '29)* — for invaluable thought partnership and contributions throughout the development of this project.
 

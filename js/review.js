@@ -257,7 +257,10 @@ window.review = {
     this.pool = null;
     this.open = false; this.game = null; this.grades = null; this.trying = null; this.refining = false;
   },
-  quit() { this.leaveTry(); this.close(); window.app.renderAll(); },
+  quit() {
+    if (window.app.reviewFrom) { window.app.goToMenu(); return; }   // back to the list of games
+    this.leaveTry(); this.close(); window.app.renderAll();
+  },
 
   // --- What is on the board now? ---
   // The move that led here, if it belongs to the reviewed game: 0 is the start, -1 a side line

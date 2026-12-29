@@ -180,36 +180,6 @@ window.ui = {
     });
   },
 
-  showStep(id) {
-    ['stepMode','stepOnlineMode','stepJoin','stepHostWait','stepOnlineLobby','stepOfflineVariants','stepWaitHost','stepGameHistory','stepComputer','stepChallengeWait']
-      .forEach(s => {
-        const el = document.getElementById(s);
-        if (el) el.style.display = s === id ? 'block' : 'none';
-      });
-      
-    if (id === 'stepMode') {
-      const joinBtn = document.getElementById('joinGameBtn');
-      if (joinBtn) {
-        joinBtn.textContent = 'Connect';
-        joinBtn.disabled = false;
-      }
-    }
-    
-    const tabs = { stepMode: 'modeTabOnlineBtn', stepOfflineVariants: 'modeOfflineBtn', stepComputer: 'modeTabComputerBtn', stepGameHistory: 'showGameHistoryBtn' };
-    Object.entries(tabs).forEach(([step, btnId]) => {
-      const btn = document.getElementById(btnId);
-      if (!btn) return;
-      btn.classList.toggle('active', step === id);
-      btn.setAttribute('aria-selected', String(step === id));
-    });
-    const tabBar = document.getElementById('modeTabBar');
-    if (tabBar) tabBar.style.display = tabs[id] ? '' : 'none';
-
-    if (id === 'stepOfflineVariants') {
-      this.syncStartFromPosBtn();
-    }
-  },
-
   syncStartFromPosBtn() {
     const startFromPosBtn = document.getElementById('startFromPosBtn');
     if (!startFromPosBtn) return;
@@ -299,9 +269,6 @@ window.ui = {
 
     bindBtn('showGameHistoryBtn', () => {
       this.showStep('stepGameHistory');
-      if (window.app && window.app.loadGameHistory) {
-        window.app.loadGameHistory();
-      }
     });
 
     bindBtn('modeTabComputerBtn', () => {

@@ -56,6 +56,7 @@ window.app = {
     const isChess960 = window.variants && (window.variants.chess960Enabled || window.variants.hiddenQueenEnabled || board.flat().some(p => p?.type === 'G'));
     if (!showEval || isIdentityTheft || isFog || isChess960) return false;
     if (this.gameState === 'playing' && !over) return false;
+    if (this.gameState === 'task' || (this.gameState === 'setup' && !moveHistory.length)) return false;
     return true;
   },
 
@@ -66,6 +67,7 @@ window.app = {
   const isChess960 = window.variants && (window.variants.chess960Enabled || window.variants.hiddenQueenEnabled || board.flat().some(p => p?.type === 'G'));
   if (!showBest || isIdentityTheft || isFog || isChess960) return false;
   if (this.gameState === 'playing' && !over) return false;
+  if (this.gameState === 'task' || (this.gameState === 'setup' && !moveHistory.length)) return false;
   return true;
 },
 
@@ -89,7 +91,7 @@ window.app = {
 
     const gameActionsCard = document.getElementById('gameActionsCard');
     if (gameActionsCard) {
-      const showControlsCard = (this.gameState === 'playing' || this.gameState === 'analysis' || over);
+      const showControlsCard = !window.task.now && (this.gameState === 'playing' || over);
       gameActionsCard.style.display = showControlsCard ? 'block' : 'none';
     }
 
@@ -233,7 +235,7 @@ if (reviewed !== undefined) {
     const isImportDisabled = isPlaying || isMultiActive;
 
     const importExportCard = document.getElementById('importExportCard');
-    if (importExportCard) importExportCard.style.display = isPlaying && !this.isReviewMode ? 'none' : '';
+    if (importExportCard) importExportCard.style.display = (isPlaying && !this.isReviewMode) || this.gameState === 'task' ? 'none' : '';
 
     if (importBtn) {
       importBtn.disabled = isImportDisabled;
@@ -258,6 +260,8 @@ if (reviewed !== undefined) {
     if (this.gameState === 'setup' && window.ui) window.ui.syncStartFromPosBtn();
 
     window.review?.render();
+    window.task?.render();
+    window.ui.syncBack?.();
   },
 
   renderBoard() {
@@ -1003,7 +1007,7 @@ if (reviewed !== undefined) {
       // Restore default visibility
       const gameActive = (this.gameState !== 'setup');
       if (gameActionsCard) {
-        const showControlsCard = (this.gameState === 'playing' || this.gameState === 'analysis' || over);
+        const showControlsCard = !window.task.now && (this.gameState === 'playing' || over);
         gameActionsCard.style.display = showControlsCard ? 'block' : 'none';
       }
       if (setupCard) setupCard.style.display = gameActive ? 'none' : 'block';
@@ -1190,8 +1194,8 @@ if (reviewed !== undefined) {
       if (this.gameState === 'playing' && !over) {
         const ok = await window.ui.confirm('This ends the current game and opens the board editor.', { title: 'Edit the board?', ok: 'End game and edit', danger: true });
         if (!ok || multi.active || this.editorTool === 'edit') return;
-        this.gameState = 'setup';
-        over = true;
+        window.analysisBoard.adopt();
+        over = false;
         viewIndex = moveHistory.length;
         liveState = null;
       }
@@ -1321,6 +1325,9 @@ if (reviewed !== undefined) {
   // â”€â”€â”€ MOVE EXECUTION â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
   execMove(fromRow, fromCol, toRow, toCol, flags, promo = null) {
     if (window.review.trying) { window.review.takesMove({ r: fromRow, c: fromCol }, { r: toRow, c: toCol }, flags, promo); return; }
+    if (window.task.now && window.task.takesMove({ r: fromRow, c: fromCol }, { r: toRow, c: toCol }, promo)) return;
+    // A move on the menu's board: that is what the analysis board is for
+    if (this.gameState === 'setup' && !multi.active && window.ui.step !== 'stepChallengeWait') window.analysisBoard.adopt();
     // Moving on answers an open undo request with "no"
     if (multi.active && this.pendingProposal === 'undo') this.closeProposal();
     if (!this.waitingForOpponent) this.clearPremove();   // keep it while the bot's move is played
@@ -1468,7 +1475,7 @@ if (window.variants && window.variants.diceChessEnabled) {
     }
 
     const doEnd = (title, sub) => {
-      if (this.gameState === 'setup') return;
+      if (this.gameState !== 'playing') return;
       over = true;
       window.app.isReviewMode = true;
       window.app.clearSessionState();
@@ -1821,7 +1828,8 @@ if (window.variants && window.variants.diceChessEnabled) {
     if (histClearBtn) {
       histClearBtn.addEventListener('click', async () => {
         const ok = await window.ui.confirm('This erases the current moves and resets the board.', { title: 'Clear the board?', ok: 'Clear board', danger: true });
-        if (ok && !histClearBtn.disabled) newGame();
+        if (!ok || histClearBtn.disabled) return;
+        if (window.task.now) window.analysisBoard.open({ from: window.task.home }); else newGame();
       });
     }
 
@@ -1946,6 +1954,7 @@ if (window.variants && window.variants.diceChessEnabled) {
 
   activateSquare(r, c) {
     if (window.pendingPowerSelection) return;
+    if (window.task.now?.square) { window.task.now.square({ r, c }); return; }
     if (this.hidingColor) { this.pickHiddenQueen(r, c); return; }
     if (this.waitingForOpponent) {
       if (viewIndex !== moveHistory.length) jumpTo(moveHistory.length);
@@ -1966,6 +1975,7 @@ if (window.variants && window.variants.diceChessEnabled) {
   onPointerDown(e) {
     if (multi.active && !over) multi.warm();
     if (pointerId !== null || window.pendingPowerSelection) return;
+    if (window.task.now?.square) { const s = sqFromXY(e.clientX, e.clientY); if (s && e.button !== 2) window.task.now.square(s); return; }
     if (this.hidingColor) {
       const s = sqFromXY(e.clientX, e.clientY);
       if (s) this.pickHiddenQueen(s.r, s.c);
@@ -2222,6 +2232,7 @@ if (window.variants && window.variants.diceChessEnabled) {
 
   isMyTurn() {
     if (window.review.trying) return !window.review.trying.busy && !window.review.trying.solved;
+    if (window.task.now) return window.task.canMove() || this.gameState === 'analysis';
     if (this.gameState !== 'playing') return true;
     if (this.botActive) return this.bot.myColor === turn;
     return !multi.active || multi.myColor === turn;
@@ -2722,7 +2733,15 @@ if (window.variants && window.variants.diceChessEnabled) {
   this.renderAll();
 },
 
+  noVariants() {
+    Object.assign(window.variants, { diceChessEnabled: false, fogOfWarEnabled: false, draftEnabled: false, identityTheftEnabled: false,
+      handAndBrainEnabled: false, chess960Enabled: false, hiddenQueenEnabled: false, hidingQueens: false, grasshopperEnabled: false, allowedDiceTypes: [] });
+  },
+
   localReset(fen, { keepSession = false } = {}) {
+    window.task.quit();
+    if (window.review?.open) { window.review.leaveTry(); window.review.close(); }
+    this.reviewFrom = null;
     initBoard(fen || INIT_FEN);
     turn = 'w';
     castling = { wK: true, wQ: true, bK: true, bQ: true };
@@ -3086,6 +3105,8 @@ if (window.variants && window.variants.diceChessEnabled) {
     if (rSubEl) rSubEl.textContent = g.variant || 'Review Mode';
     
     this.pastNames = { w: g.white, b: g.black };
+    this.reviewFrom = 'stepGameHistory';
+    flipped = g.myColor === 'b';
     window.ui.showStep('stepGame');
     this.renderAll();
     window.review.start();   // stays as it is for variants the engine doesn't know
@@ -3192,13 +3213,16 @@ if (window.variants && window.variants.diceChessEnabled) {
   },
 
   goToMenu() {
+    const back = this.reviewFrom || 'stepHome';
+    flipped = false;
     this.localReset();
     this.clearSessionState();
     if (multi.active) {
       multi.cleanupGame();
     }
-    window.ui.showStep('stepOfflineVariants');
+    window.ui.showStep(back);
   },
+  leaveGame() { this.goToMenu(); },
 
   handleTimeOut(color) {
     if (over) return;
@@ -3277,10 +3301,11 @@ function triggerImport() {
       alert("This FEN describes a position that can't happen in a real game (a pawn on the first or last rank, or the side not to move is in check).");
       return;
     }
-    importFen(val);
-    window.app.gameState = 'setup';
-    over = false;
+    window.analysisBoard.open({ fen: val, side: val.split(/\s+/)[1] === 'b' ? 'b' : 'w', from: 'stepHome' });
+    document.getElementById('importOv').classList.remove('show');
+    return;
   } else {
+    window.task.quit();
 	window.app.gameState = 'playing';
     importPgn(val);
     over = true;

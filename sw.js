@@ -2,9 +2,12 @@
 // Bump this on EVERY deploy: a player keeps the files of one version, all from the same
 // deploy, until a new version is here completely. Files are never refreshed one by one,
 // because old and new ones don't work together.
-const CACHE_VERSION = 'chex-v40';
+const CACHE_VERSION = 'chex-v41';
 const STATIC_CACHE = `${CACHE_VERSION}-static`;
 const RUNTIME_CACHE = `${CACHE_VERSION}-runtime`;
+// Puzzle files seen before, for playing offline. Kept from version to version; when the
+// puzzles are built anew, give this a new number.
+const PUZZLE_CACHE = 'puzzles-1';
 
 const SCOPE = self.registration.scope; // e.g. https://usamagulzar.github.io/chex/
 
@@ -39,6 +42,16 @@ const PRECACHE_URLS = [
   'js/invites.js',
   'js/grade.js',
   'js/review.js',
+  'js/progress.js',
+  'js/task.js',
+  'js/puzzles.js',
+  'js/analysis-board.js',
+  'js/games.js',
+  'js/train.js',
+  'js/home.js',
+  'data/famous.json',
+  'data/lines.json',
+  'data/puzzles/index.json',
   'data/openings.json',
   'js/stockfish-19-lite-single.js',
   'js/stockfish-19-lite-single.wasm',
@@ -60,7 +73,7 @@ self.addEventListener('activate', (event) => {
     caches.keys()
       .then((keys) => Promise.all(
         keys
-          .filter((key) => key.startsWith('chex-') && key !== STATIC_CACHE && key !== RUNTIME_CACHE)
+          .filter((key) => (key.startsWith('chex-') || key.startsWith('puzzles-')) && ![STATIC_CACHE, RUNTIME_CACHE, PUZZLE_CACHE].includes(key))
           .map((key) => caches.delete(key))
       ))
       .then(() => self.clients.claim())
@@ -111,7 +124,7 @@ self.addEventListener('fetch', (event) => {
   }
 
   // Everything else, and the Firebase SDK: from this version's cache, or the network the first time
-  const cacheName = sameOrigin ? STATIC_CACHE : RUNTIME_CACHE;
+  const cacheName = !sameOrigin ? RUNTIME_CACHE : /\/data\/puzzles\/.*\.txt$/.test(url.pathname) ? PUZZLE_CACHE : STATIC_CACHE;
   event.respondWith(
     caches.open(cacheName)
       .then((cache) => cache.match(isShell ? shell.toString() : req))

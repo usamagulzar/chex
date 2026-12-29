@@ -8,6 +8,8 @@ const SCHEMA = [
   'CREATE TABLE IF NOT EXISTS games (id TEXT PRIMARY KEY, data TEXT) WITHOUT ROWID',
   // data is NULL for those shared games. One write per row: the key is also the order it is read in.
   'CREATE TABLE IF NOT EXISTS history (uid TEXT, date INTEGER, id TEXT, starred INTEGER, color TEXT, data TEXT, PRIMARY KEY (uid, date, id)) WITHOUT ROWID',
+  // Puzzle rating, streaks and so on: one piece of JSON an account, put together by js/progress.js
+  'CREATE TABLE IF NOT EXISTS progress (uid TEXT PRIMARY KEY, data TEXT) WITHOUT ROWID',
   // Which guest holds which name (see guests.js), and until when
   'CREATE TABLE IF NOT EXISTS guests (n INTEGER PRIMARY KEY, uid TEXT, since INTEGER, until INTEGER)'
 ];
@@ -150,4 +152,16 @@ export async function starGame(env, uid, id, starred) {
 }
 export async function deleteGame(env, uid, id) {
   await (await db(env)).prepare('DELETE FROM history WHERE uid = ? AND id = ?').bind(uid, id).run();
+}
+
+const MAX_PROGRESS = 200000;
+export async function readProgress(env, uid) {
+  const row = await (await db(env)).prepare('SELECT data FROM progress WHERE uid = ?').bind(uid).first();
+  return row ? JSON.parse(row.data) : null;
+}
+export async function saveProgress(env, uid, progress) {
+  const data = JSON.stringify(progress);
+  if (typeof progress.rating !== 'number' || data.length > MAX_PROGRESS) return false;
+  await (await db(env)).prepare('INSERT OR REPLACE INTO progress VALUES (?, ?)').bind(uid, data).run();
+  return true;
 }

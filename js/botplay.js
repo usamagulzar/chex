@@ -104,9 +104,10 @@ Object.defineProperties(window.app, Object.getOwnPropertyDescriptors({
     });
   },
 
-  startBotGame(profile, { myColor, clock, chess960 }) {
+  startBotGame(profile, { myColor, clock, chess960, fen }) {
     multi.active = false;
     this.localReset(chess960 ? generateChess960StartFen() : null);
+    if (fen) importFen(fen, true);
     const v = window.variants;
     v.diceChessEnabled = v.fogOfWarEnabled = v.draftEnabled = v.identityTheftEnabled = v.handAndBrainEnabled = false;
     v.hiddenQueenEnabled = v.grasshopperEnabled = false;
